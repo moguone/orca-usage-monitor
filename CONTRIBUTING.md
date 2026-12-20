@@ -11,6 +11,8 @@ Keep the runtime dependency-free. Please include a regression test with behavior
 - Verify the SHA-256 of the pinned Orca macOS archive before running its plugin checks. When changing the minimum Orca version, review the release URL and checksum in the workflow together.
 - Review dependency changes in pull requests and updates to main. Version tags must match `orca-plugin.json`.
 
+CI checks the declared manifest and the grants reported by `orca plugin inspect` against [the access policy](.github/scripts/access-policy.mjs). Only the trusted worker, `settings:own`, the existing panel, the open command and the status item are approved. New preferences are allowed. Explain any access change in the pull request, update the policy only after review and keep the negative tests. These checks cover Orca permissions. Review the worker’s OS access separately.
+
 Dependabot checks GitHub Actions weekly. Keep actions pinned to full commit SHAs and review updates before merging. The workflow does not publish releases or run real SSH or provider checks.
 
 ## Local checks
@@ -19,7 +21,7 @@ Run from the repository root with Orca 1.4.315 or later.
 
 ```sh
 orca plugin validate . --json
-orca plugin inspect . --json
+orca plugin inspect . --json | node .github/scripts/check-repository.mjs --inspect
 orca plugin test . --json
 orca plugin check . --json
 ```

@@ -3,10 +3,16 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, posix } from 'node:path'
+import { checkInspectedAccess, checkManifestAccess } from './access-policy.mjs'
 
 const files = new Set(execFileSync('git', ['ls-files', '-z'], {encoding:'utf8'}).split('\0').filter(Boolean))
 const read = path => readFileSync(path, 'utf8')
 const plugin = JSON.parse(read('orca-plugin.json'))
+checkManifestAccess(plugin)
+if (process.argv.includes('--inspect')) {
+  checkInspectedAccess(JSON.parse(read(0)), plugin)
+  console.log('Verified the Orca inspection against the plugin access policy')
+}
 const version = 'v' + plugin.version
 if (process.env.GITHUB_REF_TYPE === 'tag') {
   assert.equal(process.env.GITHUB_REF_NAME, version, 'Tag must match orca-plugin.json')
@@ -33,4 +39,4 @@ for (const doc of ['README.md', 'README.ja.md', 'CONTRIBUTING.md']) {
       doc + ' must include the install command for ' + version)
   }
 }
-console.log('Checked JavaScript files, documentation links and release version ' + version)
+console.log('Checked manifest access, JavaScript files, documentation links and release version ' + version)

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Monitor local and SSH CPU, memory pressure, disk space and more, alongside Codex and Claude Code usage.",
   "license": "MIT",
   "repository": "https://github.com/moguone/orca-usage-monitor",

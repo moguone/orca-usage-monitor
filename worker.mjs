@@ -11,7 +11,7 @@ export default function activate(orca) {
     call: args => cli(args, abort.signal),
     local: () => localSampler(abort.signal),
     remote: sampleSsh,
-    usage: localUsage(abort.signal),
+    usage: localUsage(),
     abort: () => abort.abort()
   })
 }
@@ -86,27 +86,43 @@ export function start(orca, io) {
   async function refreshUsage(force = false) {
     if (!enabled || stopped || !visible()) return
     const version = revision
-    const result = await io.usage(force).catch(() => ({ state: 'error', rates: null }))
-    if (stopped || version !== revision || result === usage) return
+    const result = await io.usage.get(force).catch(() => ({ state: 'error', rates: null }))
+    if (!result || stopped || version !== revision || result === usage) return
     usage = result
     publish()
   }
 
-  async function configure() {
+  function disableUsage() {
+    enabled = false
+    usage = { state: 'disabled', rates: null }
+    display = { ...display, showUsage: false }
+    io.usage.clear()
+  }
+
+  async function configure(change) {
     const version = ++revision
+    // The event only identifies a key. Close the old session immediately,
+    // even when a fast off/on pair races the settings read below.
+    if (change?.key === 'showUsage' && enabled) {
+      disableUsage()
+      publish()
+    }
     const result = await orca.host.call('settings.get', {}).catch(() => null)
     if (stopped || version !== revision) return
     const settings = result?.settings
     aliases = parseAliases(settings?.sshHosts) ?? []
     localLabel = label(settings?.localLabel, 'Local Mac')
-    enabled = !!settings && settings.showUsage !== false
+    if (!settings || settings.showUsage === false) {
+      if (enabled || usage?.state !== 'disabled') disableUsage()
+    } else {
+      enabled = true
+      if (usage?.state === 'disabled') usage = null
+    }
     display = {
       showCpu: settings?.showCpu !== false, showMemory: settings?.showMemory !== false,
       showSwap: settings?.showSwap !== false, showPressure: settings?.showPressure !== false,
       showDisk: settings?.showDisk !== false, showUsage: enabled
     }
-    if (!enabled) usage = { state: 'disabled', rates: null }
-    else if (usage?.state === 'disabled') usage = null
     if (remote && !aliases.includes(remote.alias)) select('')
     publish()
     void refreshUsage()
@@ -138,6 +154,7 @@ export function start(orca, io) {
     clearTimeout(local.timer)
     clearTimeout(remote?.timer)
     remote?.abort.abort()
+    disableUsage()
     io.abort()
     for (const sub of subscriptions) sub?.dispose?.()
   }

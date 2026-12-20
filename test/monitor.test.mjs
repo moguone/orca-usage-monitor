@@ -49,7 +49,7 @@ test('a previous account reading is suppressed during a switch', () => {
 
 test('usage reads coalesce, respect cooldown and do not surface a failed CLI payload', async () => {
   let n = 0, now = 1000
-  const read = usageCache(async () => {
+  const { get: read } = usageCache(async () => {
     if (++n === 3) throw new Error('omit')
     return snapshot
   }, () => now)
@@ -110,4 +110,38 @@ test('disk availability distinguishes full, unavailable and invalid disks', () =
   for (const args of [[0,0,1024],[2,1,1024],[0,1,-1],[undefined,40,4096],[-2,100,4096],[1,2**50,4096]]) {
     assert.equal(diskSpace(...args),null)
   }
+})
+
+test('clearing a scheduled read before dispatch prevents any CLI call', async () => {
+  let calls = 0
+  const cache = usageCache(async () => { calls++; return snapshot })
+  const old = cache.get()
+  cache.clear()
+  assert.equal(await old, null)
+  assert.equal(calls,0)
+  assert.equal((await cache.get()).state,'ready')
+  cache.clear()
+  await cache.get()
+  assert.equal(calls,2)
+})
+
+test('a late error cannot evict a new in-flight read or start an extra check', async () => {
+  const requests = []
+  const cache = usageCache(signal => new Promise((resolve,reject) => requests.push({signal,resolve,reject})))
+  const first = cache.get()
+  await Promise.resolve()
+  cache.clear()
+  const second = cache.get()
+  await Promise.resolve()
+  requests[0].reject(new Error('cancelled'))
+  assert.equal(await first,null)
+  assert.equal(requests[0].signal.aborted,true)
+  const joined = cache.get(true)
+  await Promise.resolve()
+  assert.equal(requests.length,2)
+  requests[1].resolve(snapshot)
+  const result = await second
+  assert.equal(result.state,'ready')
+  assert.equal(await joined,result)
+  assert.equal(await cache.get(),result)
 })

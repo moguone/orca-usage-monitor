@@ -18,7 +18,7 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.3.0`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.3.1`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
 
 ## Choose what to show
 
@@ -28,7 +28,7 @@ Open **View** in the panel header. All six items are on by default. Orca saves c
 
 - CPU and memory also control the status bar. If you hide both, reopen **Usage Monitor** from the right sidebar.
 - Hiding machine metrics keeps sampling active. Choose **Disconnect** to stop SSH checks.
-- Turning off **AI usage** stops new account checks and hides the account section.
+- Turning off **AI usage** hides the account section, cancels the plugin’s active CLI check and clears its in-memory usage cache. Turning it back on starts a fresh check. Orca’s own cache and requests already sent to a provider are outside the plugin’s control.
 
 ## What the numbers mean
 

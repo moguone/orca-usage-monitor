@@ -49,7 +49,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check source syntax, local links, images and versions
+      - name: Verify manifest access, source syntax, local links, images and versions
         run: node .github/scripts/check-repository.mjs
       - name: Lint the read-only SSH script
         run: |
@@ -92,7 +92,7 @@ jobs:
           cli="$RUNNER_TEMP/desktop/Orca.app/Contents/Resources/bin/orca"
           "$cli" --version
           "$cli" plugin validate . --json
-          "$cli" plugin inspect . --json
+          "$cli" plugin inspect . --json | node .github/scripts/check-repository.mjs --inspect
           "$cli" plugin test . --json
           "$cli" plugin check . --json
 

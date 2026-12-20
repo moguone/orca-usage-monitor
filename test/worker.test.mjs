@@ -2,13 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start } from '../worker.mjs'
 import { bar } from '../lib/metrics.mjs'
+import { localUsage } from '../lib/sources.mjs'
 
 const flush = () => new Promise(resolve => setImmediate(resolve))
 const local = {cpu:15, total:1000, used:520, swap:0}
 const server = {cpu:42, total:500, used:400, swap:5}
 const accounts = {state:'ready',rates:{codex:{weekly:{usedPercent:7}},claude:null}}
 
-async function mount(t, settings, collect = async () => ({metrics:server})) {
+async function mount(t, settings, collect = async () => ({metrics:server}), usage = null) {
   const frames = [], requests = {}, calls = [], bars = []
   let changed, localReads = 0
   const api = {
@@ -24,7 +25,7 @@ async function mount(t, settings, collect = async () => ({metrics:server})) {
   const io = {
     local:()=>async()=>{localReads++;return local},
     remote:(alias,signal)=>{calls.push({alias,signal});return collect(alias,signal)},
-    usage:async force=>{assert.equal(typeof force, 'boolean'); return accounts},
+    usage:usage ?? {get:async force=>{assert.equal(typeof force, 'boolean'); return accounts}, clear(){}},
     abort(){}
   }
   const stop = start(api,io)
@@ -184,4 +185,90 @@ test('hidden bar metrics cannot trigger an unrelated warning', () => {
   assert.ok(!bar(data).tooltip.includes('CPU'))
   data.display = {showMemory:false}
   assert.equal(bar(data).tone,'warning')
+})
+
+test('turning off usage aborts an in-flight CLI read immediately without affecting SSH', async t => {
+  const settings = {sshHosts:'desk', showUsage:true}
+  let finish, signal, fallbacks = 0
+  const reader = localUsage({
+    accounts: (_args, s) => new Promise(resolve => { signal = s; finish = resolve }),
+    fallback: async () => { fallbacks++; return null }
+  })
+  const { requests, changed, calls, last } = await mount(t, settings, undefined, reader)
+  requests.pick({alias:'desk'})
+  await flush()
+  settings.showUsage = false
+  const change = changed({key:'showUsage'})
+  assert.equal(signal.aborted, true)
+  assert.equal(last().usage.state, 'disabled')
+  finish({codex:{activeAccountId:null}})
+  await change
+  await flush()
+  assert.equal(fallbacks, 0)
+  assert.equal(last().usage.rates, null)
+  assert.equal(last().local.metrics, local)
+  assert.equal(last().remote.metrics, server)
+  assert.equal(calls[0].signal.aborted, false)
+})
+
+test('a rapid off/on cycle cannot reuse a late fallback or restore stale balances', async t => {
+  const settings = {showUsage:true}
+  const pending = []
+  const reader = localUsage({
+    accounts: async () => ({codex:{activeAccountId:null}}),
+    fallback: signal => new Promise(resolve => pending.push({signal, resolve}))
+  })
+  const { changed, last, frames, requests } = await mount(t, settings, undefined, reader)
+  const mark = frames.length
+  settings.showUsage = false
+  const off = changed({key:'showUsage'})
+  settings.showUsage = true
+  await Promise.all([off,changed({key:'showUsage'})])
+  await flush()
+  assert.equal(pending.length, 2)
+  assert.equal(pending[0].signal.aborted,true)
+  assert.equal(pending[1].signal.aborted,false)
+  const reading = amount => ({status:'ok', extraUsage:{unit:'credits',balance:amount}})
+  pending[1].resolve(reading(12))
+  await flush()
+  pending[0].resolve(reading(98))
+  await flush()
+  requests.watch({})
+  await flush()
+  assert.equal(pending.length,2)
+  assert.equal(last().usage.rates.codex.extraUsage.balance,12)
+  assert.ok(!frames.slice(mark).some(frame => frame.usage?.rates?.codex?.extraUsage?.balance === 98))
+})
+
+test('disabling usage drops a warm cache and worker exit aborts a new check', async t => {
+  const settings = {showUsage:true}
+  let reads = 0, signal
+  const reader = localUsage({
+    accounts: async (_args, s) => {
+      reads++
+      if (reads === 1) return {rateLimits:{codex:{status:'ok',weekly:{usedPercent:4}}}}
+      signal = s
+      return new Promise(resolve => s.addEventListener('abort', () => resolve({}), {once:true}))
+    }
+  })
+  const { changed, last, requests, stop, frames } = await mount(t,settings,undefined,reader)
+  assert.equal(last().usage.rates.codex.weekly.usedPercent,4)
+  await changed({key:'showSwap'})
+  assert.equal(reads,1)
+  settings.showUsage = false
+  await changed({key:'showUsage'})
+  requests.watch({refresh:true})
+  await flush()
+  assert.equal(reads,1)
+  assert.equal(last().usage.state,'disabled')
+  settings.showUsage = true
+  await changed({key:'showUsage'})
+  await flush()
+  assert.equal(reads,2)
+  assert.equal(last().usage,null)
+  const count = frames.length
+  stop()
+  assert.equal(signal.aborted,true)
+  await flush()
+  assert.equal(frames.length,count)
 })
