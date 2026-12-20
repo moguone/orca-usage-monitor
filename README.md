@@ -16,7 +16,7 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.1.0`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.1.1`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
 
 ## What the numbers mean
 
@@ -36,6 +36,8 @@ Sharing is off by default. Enabling it allows paired clients to request this Mac
 ## Access and privacy
 
 Orca grants a **trusted worker** your OS user’s permissions. Review [the worker](worker.mjs), [data sources](lib/sources.mjs) and [field selection](lib/usage.mjs). The two Orca capabilities read workspace metadata and manage plugin settings. No third-party packages, analytics or plugin-operated network service.
+
+When Orca reports no Codex reading for the system account, the worker can query the installed [Codex CLI](https://developers.openai.com/codex/app-server/) with `account/rateLimits/read` over stdio. The panel labels this source. This uses the CLI’s default home, which can differ from a terminal with custom settings. It never runs a model turn. The [probe](lib/codex.mjs) checks fixed executable locations, times out after 15 seconds and closes its own process group. It skips managed accounts. Only enable usage if you trust the installed CLI.
 
 The worker runs fixed macOS commands and the bundled Orca CLI. It reads `orca account list --json` locally. Orca may refresh stale provider readings using your existing sign-ins. CLI responses can contain account and workspace details. The worker selects display fields in memory and does not log or store the raw output, read credential files or scan conversations. Turn off usage in plugin settings for machine metrics only. Paired requests use Orca’s existing connection.
 

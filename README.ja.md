@@ -16,7 +16,7 @@ macOS で `/Applications/Orca.app` にインストールした Orca デスクト
 2. ソース、コミット、権限を確認してインストールし、有効にします。[Orca 公式ガイド](https://orca.dev/docs/plugins/overview)も参照してください。
 3. 右下の CPU・RAM 表示を押すか、右サイドバーの「Usage Monitor」を開きます。CPU の初回計測には数秒かかります。端末名はプラグイン設定の「この Mac の表示名」で変更できます。
 
-CLI では `orca plugin install moguone/orca-usage-monitor@v0.1.0` と指定できます。表示された権限を確認してから承認してください。右下のボタンで開く対象を特定できるよう、各 Mac で有効にするのは1つにしてください。
+CLI では `orca plugin install moguone/orca-usage-monitor@v0.1.1` と指定できます。表示された権限を確認してから承認してください。右下のボタンで開く対象を特定できるよう、各 Mac で有効にするのは1つにしてください。
 
 ## 表示の見方
 
@@ -36,6 +36,8 @@ CLI では `orca plugin install moguone/orca-usage-monitor@v0.1.0` と指定で�
 ## 権限とプライバシー
 
 Worker は **Mac のログインユーザーと同じ権限**で動作します。[Worker](worker.mjs)、[取得処理](lib/sources.mjs)、[表示項目の抽出処理](lib/usage.mjs)を確認できます。Orca に申請する権限はワークスペース情報の読み取りと専用設定の読み書きです。外部パッケージや独自の通信サーバー、アクセス解析は使いません。
+
+Orca で Codex の標準アカウントを使用中に利用枠を取得できない場合は、インストール済みの [Codex 公式 CLI](https://developers.openai.com/codex/app-server/) に標準入出力で `account/rateLimits/read` を要求します。その場合はパネルに取得元を明記します。CLI の標準の保存先を使うため、設定を変えたターミナルのアカウントとは異なることがあります。モデルへの質問は送りません。[取得処理](lib/codex.mjs)は決められた場所だけで CLI を探し、15秒でタイムアウトします。Orca の管理アカウントにはこの補完を使いません。信頼できる CLI がある環境で利用してください。
 
 macOS 標準コマンドと Orca 同梱 CLI を実行します。利用枠の取得には端末上で `orca account list --json` を使います。Orca が既存のログイン状態で各サービスに再照会する場合があります。CLI 出力に含まれるアカウントやワークスペースの情報から表示項目をメモリ上で抽出し、生の出力は保存・記録しません。認証ファイルや会話履歴は読みません。負荷だけ見るには「利用枠を表示」をオフにします。ペアリング先とは既存の Orca 接続を使います。
 

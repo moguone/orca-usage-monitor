@@ -95,6 +95,7 @@ function provider(key, title, p, now) {
     box.append(node('p', tr('利用枠を取得できません', 'Usage unavailable'), 'stamp muted'))
     return box
   }
+  if (p.fromSystemCli) box.append(node('p',tr('Codex CLI · 標準アカウント','Codex CLI · System account'),'muted'))
   appendQuota(box, tr('5時間', '5 hours'), p.session, now)
   appendQuota(box, tr('週間', 'Weekly'), p.weekly, now)
   appendQuota(box, tr('Fable・週間', 'Fable · Weekly'), p.fableWeekly, now)
