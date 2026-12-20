@@ -1,0 +1,78 @@
+{
+  "manifestVersion": 2,
+  "id": "usage-monitor",
+  "name": "Usage Monitor",
+  "version": "0.1.0",
+  "description": "Active Mac CPU and memory, Codex and Claude Code limits, credits and reset times. English and Japanese.",
+  "license": "MIT",
+  "repository": "https://github.com/moguone/orca-usage-monitor",
+  "engines": {
+    "orca": ">=1.4.315"
+  },
+  "execution": "trusted-worker",
+  "main": "worker.mjs",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "monitor",
+        "title": "Usage Monitor",
+        "icon": "activity",
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "monitor.open",
+        "title": "Usage Monitor: Open panel",
+        "when": "workspace"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "metrics",
+        "icon": "activity",
+        "text": "CPU —  RAM —",
+        "alignment": "right",
+        "command": "monitor.open"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "localLabel",
+        "type": "string",
+        "title": "Local Mac label / この Mac の表示名",
+        "default": "Local Mac",
+        "maxLength": 24
+      },
+      {
+        "key": "showUsage",
+        "type": "boolean",
+        "title": "Read Codex and Claude usage / 利用枠を表示",
+        "description": "Uses the local Orca CLI while viewing the panel. / パネルを開いたときに Orca CLI で取得します。",
+        "default": true
+      },
+      {
+        "key": "servePeer",
+        "type": "boolean",
+        "title": "Share metrics with paired clients / ペアリング先に共有",
+        "description": "Development folder only. Shares this Mac’s load and enabled usage numbers with paired Orca clients. / 開発フォルダ用。この Mac の負荷と有効な利用枠の数値をペアリング先に返します。",
+        "default": false
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

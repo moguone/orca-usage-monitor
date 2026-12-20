@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --bg: var(--orca-background, #232427);
+  --text: var(--orca-foreground, #eeeef2);
+  --muted: var(--orca-muted-foreground, #afb0ba);
+  --border: var(--orca-border, #414247);
+  --track: color-mix(in srgb, var(--text) 11%, transparent);
+  --cpu: #6dddb8;
+  --mem: #b6a1ff;
+  --codex: #71bdec;
+  --claude: #f4a078;
+  --warn: #f6bf67;
+}
+:root.light {
+  color-scheme: light;
+  --cpu: #05765e;
+  --mem: #7551c4;
+  --codex: #116b9b;
+  --claude: #b05328;
+  --warn: #996100;
+  --bg: var(--orca-background, #fff);
+  --text: var(--orca-foreground, #212128);
+  --muted: var(--orca-muted-foreground, #64646e);
+  --border: var(--orca-border, #dfdfe3);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0 auto;
+  max-width: 560px;
+  padding: 14px clamp(12px, 5vw, 23px) 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 var(--orca-font-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+p, h2, h3 { margin: 0 }
+h2 { font-weight: 550; font-size: 12px; color: var(--muted) }
+h3 { font-size: 14px; font-weight: 650; display: flex; gap: 8px; align-items: center }
+h3:before { content: ""; width: 4px; height: 14px; background: var(--ink); border-radius: 3px }
+header, .row, .host { display: flex; gap: 8px; align-items: center; justify-content: space-between }
+.host { justify-content: flex-start; min-width: 0; font-size: 16px }
+.host b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#dot { background: var(--muted); width: 7px; height: 7px; border-radius: 100%; flex: none }
+#dot.live { background: var(--cpu) }
+button { border: none; color: var(--muted); background: none; font: inherit; cursor: pointer; border-radius: 5px }
+button:focus-visible { outline: 2px solid var(--cpu); outline-offset: 1px }
+button:hover, button[aria-pressed="true"] { background: var(--track); color: var(--text) }
+button:disabled { opacity: .45; cursor: default }
+#refresh { padding: 6px; display: flex }
+.switch { display: flex; border-radius: 7px; padding: 2px; border: 1px solid var(--border); flex: none }
+.switch button { font-size: 11px; padding: 2px 8px }
+.muted, #info, footer { color: var(--muted); font-size: 11px }
+#info { margin-top: 3px }
+.metric { margin: 14px 0 }
+.metric b { font-size: 20px; font-weight: 600; letter-spacing: -.45px; color: var(--ink) }
+.chart { display: block; width: 100%; height: clamp(40px, 14vw, 65px); margin: 2px 0 4px }
+#accounts, article + article, footer { margin-top: 17px; border-top: 1px solid var(--border); padding-top: 15px }
+article { margin-top: 15px }
+.quota { margin-top: 12px }
+.track { background: var(--track); border-radius: 6px; height: 5px; overflow: hidden; margin: 5px 0 }
+.track div { background: var(--ink); height: 100%; border-radius: 6px }
+.detail { margin-top: 10px; font-size: 12px; flex-wrap: wrap }
+.detail b { margin-left: auto }
+.stamp { margin-top: 11px }
+.stale, .warn { color: var(--warn) }
+.stale .quota, .stale .detail { opacity: .7 }
+footer { line-height: 1.65 }
+@media(max-width:270px) {
+  .row { flex-wrap: wrap; gap: 2px 7px }
+  .muted { font-size: 10px }
+  .switch button { padding-inline: 5px }
+}

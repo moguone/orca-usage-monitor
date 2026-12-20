@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Usage Monitor</title>
+  <link rel="stylesheet" href="./panel.css">
+</head>
+<body>
+  <header>
+    <div class="host"><i id="dot"></i><b id="machine">Usage Monitor</b></div>
+    <button id="refresh" aria-label="Refresh" title="Refresh">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 10A8 8 0 1 0 19 16 M20 4v6h-6"/>
+      </svg>
+    </button>
+  </header>
+  <p id="info" role="status">…</p>
+  <div id="metrics"></div>
+  <section id="accounts" hidden>
+    <div class="row">
+      <h2 id="accountCaption"></h2>
+      <div class="switch">
+        <button id="left" aria-pressed="true"></button>
+        <button id="used" aria-pressed="false"></button>
+      </div>
+    </div>
+    <div id="providers"></div>
+  </section>
+  <footer id="note"></footer>
+  <script src="./panel.js"></script>
+</body>
+</html>
