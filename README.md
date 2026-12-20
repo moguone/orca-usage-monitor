@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Releases](https://github.com/moguone/orca-usage-monitor/releases) · [Contributing](CONTRIBUTING.md)
 
-**See CPU, memory and swap on this Mac or an SSH host, alongside this Mac’s Codex and Claude Code usage.** Click the CPU and RAM readout in Orca’s status bar for the right sidebar.
+**See this Mac’s CPU, memory and swap alongside an optional SSH host and local Codex and Claude Code usage.** Click the CPU and RAM readout in Orca’s status bar for the right sidebar.
 
 <img src="docs/images/panel-en.png" width="320" alt="Usage Monitor with CPU and memory charts, Codex credits and free resets, Claude weekly and Fable limits and monthly spend">
 
@@ -16,26 +16,26 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.2.0`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.2.1`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
 
 ## What the numbers mean
 
 - Local CPU uses the difference between per-core counters every three seconds. The graph keeps one minute in memory. RAM estimates anonymous, wired and compressed pages minus purgeable pages from `vm_stat`. Swap comes from `sysctl`. These figures can differ from Activity Monitor.
 - The panel opens in **Used** mode. Select **Left** to see remaining percentages and bars. Windows and balances appear when Orca reports them. Check each row’s reset time and the last successful reading. Codex can show credits and free resets with the next expiry. Claude can show the separate weekly Fable limit and monthly extra usage.
-- **Usage on this Mac** refers to the viewing Mac’s active accounts. Selecting an SSH host changes only the machine metrics. A terminal can still be using a different account. Multiple sessions on the same account share a quota. The plugin cannot spend credits or redeem resets.
+- **Usage on this Mac** refers to the viewing Mac’s active accounts. Local metrics stay visible in the panel and status bar throughout the SSH session. A terminal can still be using a different account. Multiple sessions on the same account share a quota. The plugin cannot spend credits or redeem resets.
 - While the panel is open, account reads are cached for five minutes. Refresh retries after a 15-second cooldown. Orca controls when it queries providers. An old reading is marked after 30 minutes or on provider error. An elapsed window shows a dash until updated. Missing data never implies zero.
 
 ## Monitor an SSH host
 
-The default is **This Mac**. SSH is optional. The destination needs a working SSH server and ordinary system tools on macOS or Linux. No plugin, agent or Orca install is required there.
+The default is **This Mac only**. SSH is optional. The destination needs a working SSH server and ordinary system tools on macOS or Linux. No plugin, agent or Orca install is required there.
 
 1. Pick a machine you trust. First check that `ssh build-mac` works from the Mac running Orca. Substitute your own host name or OpenSSH alias throughout. Verify its host key before connecting. Configure the user, port, key or jump host in your normal OpenSSH settings.
 2. Click **SSH** in the panel. Enter one or more aliases separated by commas and click **Save**. The same field is available in plugin settings. Saving does not start a connection.
-3. Click a saved name to measure it. Select **This Mac** to disconnect. Remove a name from the list and save to forget it. Selection returns to this Mac on worker restart.
+3. Click a saved name to show it below this Mac. The status bar shows both hosts. Click **Disconnect** or choose **This Mac only** to stop SSH. Remove a name from the list and save to forget it. Selection returns to this Mac on worker restart.
 
 Enter up to 12 simple names using letters, digits, dots, underscores and hyphens, starting with a letter or digit. Use an alias for a custom port, user, or IPv6 address. Never enter a password or key. The plugin does not infer destinations from Orca workspaces, paired devices, or SSH files.
 
-While selected, a host is sampled about every 10 seconds while viewing the panel and every 30 seconds for the status bar when closed. No concurrent samples. On failure, the metrics clear and polling stops. Resolve connectivity or sign-in in Terminal and click refresh to retry. Use non-interactive SSH authentication with an already trusted host key.
+While selected, a host is sampled about every 10 seconds while viewing the panel and every 30 seconds for the status bar when closed. At most one SSH check runs at a time. On failure, SSH readings clear and SSH polling stops. Local readings and their history continue. Resolve connectivity or sign-in in Terminal and click refresh to retry. Use non-interactive SSH authentication with an already trusted host key.
 
 The [fixed read-only script](lib/ssh.mjs) runs via system OpenSSH and `/bin/sh`. On macOS it uses a one-second CPU sample from `top`, the same memory formula as local, and `sysctl` for swap. Linux uses CPU deltas from `/proc/stat` and available memory and swap from `/proc/meminfo`. Only machine statistics come back. The plugin does not submit provider requests on the SSH host.
 

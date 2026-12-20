@@ -42,23 +42,25 @@ function svg(parent, type, attrs) {
   return el
 }
 
-function metric(key, title, value, left, right, color, data) {
+function metric(key, title, value, left, right, color, data, compact) {
+  const gradient = (data.alias ? 'ssh-' : 'local-') + key
   const box = node('div', null, 'metric')
   box.style.setProperty('--ink', 'var(--' + color + ')')
-  box.append(line(title, value))
+  if (compact) box.append(node('span', title), node('b', value))
+  else box.append(line(title, value))
   const points = data.history.filter(p => p[key] != null && data.at - p.at < 60000)
   if (points.length > 1) {
     const chart = svg(box, 'svg', { viewBox: '0 0 300 54', preserveAspectRatio: 'none', class: 'chart', 'aria-hidden': 'true' })
-    const g = svg(svg(chart,'defs',{}),'linearGradient',{id:key, x2:0, y2:1})
+    const g = svg(svg(chart,'defs',{}),'linearGradient',{id:gradient, x2:0, y2:1})
     svg(g,'stop',{offset:0,'stop-color':'var(--ink)','stop-opacity':0.3})
     svg(g,'stop',{offset:1,'stop-color':'var(--ink)','stop-opacity':0.02})
     svg(chart,'path',{d:'M0 3H300M0 27H300M0 51H300', stroke:'var(--border)', 'stroke-dasharray':'2 4'})
     const xy = points.map(p => [300 - (data.at - p.at) / 200, 51 - 0.48 * p[key]])
     const d = 'M' + xy.map(p => p.join(' ')).join(' L')
-    svg(chart,'path',{d: d+' V53 H'+xy[0][0]+' Z', fill:'url(#'+key+')'})
+    svg(chart,'path',{d: d+' V53 H'+xy[0][0]+' Z', fill:'url(#'+gradient+')'})
     svg(chart,'path',{d, stroke:'var(--ink)', 'stroke-width':1.75, 'stroke-linejoin':'round', fill:'none','vector-effect':'non-scaling-stroke'})
   }
-  box.append(line(left, right, 'muted'))
+  if (!compact) box.append(line(left, right, 'muted'))
   return box
 }
 
@@ -123,12 +125,13 @@ function provider(key, title, p, now) {
   return box
 }
 
-function draw(data) {
-  const now = Date.now()
-  const m = data.metrics
-  $('machine').textContent = data.alias || data.localLabel || 'Usage Monitor'
-  $('dot').className = m ? 'live' : ''
-  updateChoices(data)
+function drawMachine(data, compact) {
+  const { metrics: m, error } = data
+  const remote = !!data.alias
+  const dot = $(remote ? 'remoteDot' : 'dot')
+  const info = $(remote ? 'remoteInfo' : 'info')
+  const container = $(remote ? 'remoteMetrics' : 'metrics')
+  dot.className = m ? 'live' : ''
   const errors = {
     key:tr('ホスト鍵を確認できません。ターミナルで接続先を確認してください。','Host key not verified. Check the server in Terminal.'),
     auth:tr('SSH 認証に失敗しました。対話なしで接続できるか確認してください。','SSH authentication failed. Check non-interactive access.'),
@@ -137,21 +140,37 @@ function draw(data) {
     format:tr('接続先の計測値を読み取れません。','Could not parse host metrics.'),
     local:tr('計測できません。再試行しています。','Metrics unavailable. Retrying.')
   }
-  const info = $('info')
-  info.hidden = !!m && !data.alias
-  info.classList.toggle('warn',!!data.error)
-  info.textContent = errors[data.error] || (m ? 'SSH' : tr('計測中…','Measuring…'))
-  $('metrics').replaceChildren()
-  if (m) {
-    const ram = m.total && m.used != null ? 100 * m.used / m.total : null
-    $('metrics').append(
-      metric('cpu', tr('CPU 使用率','CPU'), percent(m.cpu),
-        tr('直近60秒','Last 60 seconds'), tr('現在','Now'), 'cpu', data),
-      metric('memory', tr('メモリ使用量','Memory'), percent(ram),
-        gb(m.used) + ' / ' + gb(m.total) + ' GiB',
-        m.swap == null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB', 'mem', data)
-    )
+  info.hidden = !!m
+  info.classList.toggle('warn', !!error)
+  info.textContent = m ? '' : errors[error] || tr('計測中…','Measuring…')
+  container.replaceChildren()
+  if (!m) return
+  const ram = m.total && m.used != null ? 100 * m.used / m.total : null
+  const capacity = gb(m.used) + ' / ' + gb(m.total) + ' GiB'
+  const swap = m.swap == null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB'
+  container.append(
+    metric('cpu', compact ? 'CPU' : tr('CPU 使用率','CPU'), percent(m.cpu),
+      tr('直近60秒','Last 60 seconds'), tr('現在','Now'), 'cpu', data, compact),
+    metric('memory', compact ? tr('メモリ','Memory') : tr('メモリ使用量','Memory'),
+      percent(ram), capacity, swap, 'mem', data, compact)
+  )
+  if (compact) {
+    const detail = line(capacity, swap, 'muted')
+    detail.classList.add('stats')
+    container.append(detail)
   }
+}
+
+function draw(data) {
+  const now = Date.now()
+  $('machine').textContent = data.localLabel || 'Usage Monitor'
+  updateChoices(data)
+  document.body.classList.toggle('dual', !!data.remote)
+  drawMachine(data.local, !!data.remote)
+  $('remote').hidden = !data.remote
+  $('remoteName').textContent = data.remote?.alias || ''
+  if (data.remote) drawMachine(data.remote, true)
+  else $('remoteMetrics').replaceChildren()
   const state = data.usage?.state
   $('accounts').hidden = state !== 'ready'
   $('providers').replaceChildren()
@@ -165,7 +184,7 @@ function draw(data) {
     missing:tr('利用枠の情報がありません。Orca 標準の使用状況を確認してください。','No usage data. Check Usage in Orca.'),
     error:tr('Orca CLI から利用枠を取得できませんでした。','Could not read usage from Orca.')
   }
-  $('note').textContent = notes[state] ?? (m ? tr('利用枠を取得中…','Reading usage…') : '')
+  $('note').textContent = notes[state] ?? (data.local.metrics ? tr('利用枠を取得中…','Reading usage…') : '')
   $('note').hidden = !$('note').textContent
 }
 
@@ -180,13 +199,13 @@ function setMode(next) {
 function updateChoices(data) {
   const names = data.aliases || []
   const choices = $('choices')
-  const key = JSON.stringify([names, data.alias])
+  const key = JSON.stringify([names, data.remote?.alias])
   if (choices.dataset.key === key) return
   choices.dataset.key = key
   choices.replaceChildren()
   for (const alias of ['', ...names]) {
-    const button = node('button', alias || tr('このMac','This Mac'))
-    button.setAttribute('aria-pressed', String(alias === (data.alias || '')))
+    const button = node('button', alias || tr('このMacのみ','This Mac only'))
+    button.setAttribute('aria-pressed', String(alias === (data.remote?.alias || '')))
     button.onclick = async () => {
       try {
         const result = await orca.plugin.request('pick', {alias})
@@ -204,7 +223,12 @@ function connections(open) {
   $('formError').textContent = ''
   if (open) $('aliases').value = (current?.aliases || []).join(', ')
 }
-$('hosts').title = tr('計測先を選択','Choose a machine')
+$('disconnect').textContent = tr('切断', 'Disconnect')
+$('disconnect').onclick = async () => {
+  try { await orca.plugin.request('pick', {alias:''}) }
+  catch { unavailable() }
+}
+$('hosts').title = tr('SSH 接続先を選択','Choose an SSH host')
 $('hosts').onclick = () => connections($('connections').hidden)
 $('aliasesLabel').textContent = tr('SSH 接続名（カンマ区切り）','SSH aliases (comma-separated)')
 $('hint').textContent = tr('保存後、上の接続名を選んで接続します。','After saving, select a name above to connect.')
@@ -243,7 +267,7 @@ async function watch(refresh = false) {
 
 function unavailable() {
   current = null
-  draw({metrics:null,error:'local'})
+  draw({local:{metrics:null,error:'local'}})
 }
 
 $('refresh').onclick = () => {

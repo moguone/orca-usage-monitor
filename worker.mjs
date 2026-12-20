@@ -24,26 +24,31 @@ export function deactivate() {
 export function start(orca, io) {
   let stopped = false, enabled = false, panelUntil = 0, revision = 0
   let lastBar, usage = null, aliases = [], localLabel = 'Local Mac'
-  let target = null
+  const local = { alias: '', read: io.local(), history: [], metrics: null, at: null, error: null }
+  let remote = null
+  const active = t => !stopped && (t === local || t === remote)
+  const snapshot = ({ metrics, history, at, error }) => ({ metrics, history, at, error })
   const visible = () => Date.now() < panelUntil
 
   function publish() {
-    if (stopped || !target) return
-    const { alias, metrics, at, history, error } = target
-    const data = { alias, aliases, localLabel, metrics, at, history, error, usage }
+    if (stopped) return
+    const data = {
+      aliases, localLabel, usage, local: snapshot(local),
+      remote: remote ? { alias: remote.alias, ...snapshot(remote) } : null
+    }
     if (visible()) orca.panels.post('view', data)
-    const item = bar({ label: label(alias, localLabel), metrics })
-    if (item.text === lastBar?.text && item.tone === lastBar.tone) return
+    const item = bar(data)
+    if (item.tooltip === lastBar?.tooltip && item.tone === lastBar.tone) return
     lastBar = item
     void orca.host.call('statusBar.update', item).catch(() => { lastBar = null })
   }
 
   async function sample(t) {
-    if (stopped || t !== target || t.busy) return
+    if (!active(t) || t.busy) return
     t.busy = true
     clearTimeout(t.timer)
     try {
-      const result = t.alias ? await io.remote(t.alias, t.abort.signal) : { metrics: await t.local() }
+      const result = t.alias ? await io.remote(t.alias, t.abort.signal) : { metrics: await t.read() }
       t.metrics = result.metrics ?? null
       t.error = result.error ?? null
     } catch {
@@ -51,7 +56,7 @@ export function start(orca, io) {
       t.error = t.alias ? 'connect' : 'local'
     }
     t.busy = false
-    if (stopped || t !== target) return
+    if (!active(t)) return
     t.at = Date.now()
     t.history = addPoint(t.history, t.at, t.metrics)
     publish()
@@ -61,17 +66,18 @@ export function start(orca, io) {
     t.timer = setTimeout(() => { void sample(t) }, period)
   }
 
+  // Only the optional SSH sampler is replaced. Keep the local CPU baseline,
+  // history and timer even if the remote request is slow or fails.
   function select(alias) {
     if (stopped || (alias !== '' && !aliases.includes(alias))) return false
-    if (alias === target?.alias) return true
-    target?.abort.abort()
-    clearTimeout(target?.timer)
-    target = {
-      alias, abort: new AbortController(), local: alias ? null : io.local(),
-      history: [], metrics: null, at: null, error: null
-    }
+    if (alias === (remote?.alias ?? '')) return true
+    remote?.abort.abort()
+    clearTimeout(remote?.timer)
+    remote = alias ? {
+      alias, abort: new AbortController(), history: [], metrics: null, at: null, error: null
+    } : null
     publish()
-    void sample(target)
+    if (remote) void sample(remote)
     return true
   }
 
@@ -95,7 +101,7 @@ export function start(orca, io) {
     enabled = !!settings && settings.showUsage !== false
     if (!enabled) usage = { state: 'disabled', rates: null }
     else if (usage?.state === 'disabled') usage = null
-    if (target?.alias && !aliases.includes(target.alias)) select('')
+    if (remote && !aliases.includes(remote.alias)) select('')
     publish()
     void refreshUsage()
   }
@@ -107,8 +113,9 @@ export function start(orca, io) {
       const opening = !visible()
       panelUntil = Date.now() + 15000
       publish()
-      if (input?.refresh || (opening && target?.alias && !target.error && Date.now() - target.at > 10000)) {
-        void sample(target)
+      if (input?.refresh) void sample(local)
+      if (remote && (input?.refresh || (opening && !remote.error && Date.now() - remote.at > 10000))) {
+        void sample(remote)
       }
       void refreshUsage(input?.refresh === true)
       return { ok: true }
@@ -118,12 +125,13 @@ export function start(orca, io) {
       catch { return 'Open Usage Monitor from the right sidebar.' }
     })
   ]
-  select('')
+  void sample(local)
   void configure()
   return () => {
     stopped = true
-    clearTimeout(target?.timer)
-    target?.abort.abort()
+    clearTimeout(local.timer)
+    clearTimeout(remote?.timer)
+    remote?.abort.abort()
     io.abort()
     for (const sub of subscriptions) sub?.dispose?.()
   }

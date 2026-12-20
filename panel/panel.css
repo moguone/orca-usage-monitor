@@ -42,8 +42,8 @@ h3:before { content: ""; width: 4px; height: 14px; background: var(--ink); borde
 header, .row, .host { display: flex; gap: 8px; align-items: center; justify-content: space-between }
 .host { justify-content: flex-start; min-width: 0; font-size: 16px }
 .host b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#dot { background: var(--muted); width: 7px; height: 7px; border-radius: 100%; flex: none }
-#dot.live { background: var(--cpu) }
+.host i { background: var(--muted); width: 7px; height: 7px; border-radius: 100%; flex: none }
+.host i.live { background: var(--cpu) }
 button { border: none; color: var(--muted); background: none; font: inherit; cursor: pointer; border-radius: 5px }
 button:focus-visible { outline: 2px solid var(--cpu); outline-offset: 1px }
 button:hover, button[aria-pressed="true"] { background: var(--track); color: var(--text) }
@@ -51,12 +51,12 @@ button:disabled { opacity: .45; cursor: default }
 #refresh { padding: 6px; display: flex }
 .switch { display: flex; border-radius: 7px; padding: 2px; border: 1px solid var(--border); flex: none }
 .switch button { font-size: 11px; padding: 2px 8px }
-.muted, #info, footer { color: var(--muted); font-size: 11px }
+.muted, #info, #remoteInfo, footer { color: var(--muted); font-size: 11px }
 #info { margin-top: 3px }
 .metric { margin: 14px 0 }
 .metric b { font-size: 20px; font-weight: 600; letter-spacing: -.45px; color: var(--ink) }
 .chart { display: block; width: 100%; height: clamp(40px, 14vw, 65px); margin: 2px 0 4px }
-#accounts, article + article, footer { margin-top: 17px; border-top: 1px solid var(--border); padding-top: 15px }
+#remote, #accounts, article + article, footer { margin-top: 17px; border-top: 1px solid var(--border); padding-top: 15px }
 article { margin-top: 15px }
 .quota { margin-top: 12px }
 .track { background: var(--track); border-radius: 6px; height: 5px; overflow: hidden; margin: 5px 0 }
@@ -92,3 +92,24 @@ footer { line-height: 1.65 }
 #aliases:focus-visible { outline: 2px solid var(--cpu) }
 #formError { margin-top: 4px; font-size: 12px }
 #formError:empty { display: none }
+
+#disconnect { flex: none; padding: 4px 6px; font-size: 12px }
+#remoteInfo { margin-top: 8px }
+.tag { color: var(--muted); font-size: 10px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px }
+.dual .metric {
+  display: grid;
+  grid-template-columns: 4.7em minmax(30px, 1fr) 4.9em;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 32px;
+  margin: 6px 0;
+}
+.dual .metric b { grid-column: 3; grid-row: 1; text-align: right; font-size: 17px; letter-spacing: -.3px }
+.dual .chart { grid-column: 2; grid-row: 1; height: 27px; margin: 0 }
+.dual .metric span { font-size: 12px }
+.dual .muted { flex-wrap: wrap; gap: 3px 8px }
+.dual .stats { margin-top: 7px }
+@media (max-width: 230px) {
+  .dual .metric { grid-template-columns: 3.9em minmax(12px, 1fr) 4.1em; column-gap: 4px }
+  .dual .metric b { font-size: 14px }
+}
