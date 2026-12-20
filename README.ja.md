@@ -1,5 +1,7 @@
 # Usage Monitor for Orca
 
+[![CI](https://github.com/moguone/orca-usage-monitor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moguone/orca-usage-monitor/actions/workflows/ci.yml)
+
 [English](README.md) · [リリース](https://github.com/moguone/orca-usage-monitor/releases) · [コントリビュート](CONTRIBUTING.md)
 
 **手元の Mac の負荷と、Codex・Claude Code の利用枠をひと目で確認できます。** ステータスバー右側の CPU・RAM 表示を押すと、右サイドバーに詳細が開きます。SSH 接続先を1台選んで、2台の負荷を並べることもできます。

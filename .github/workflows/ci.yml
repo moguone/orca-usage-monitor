@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: node --test test/*.test.mjs
+
+  checks:
+    name: Source, docs and panel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check source syntax, local links, images and versions
+        run: node .github/scripts/check-repository.mjs
+      - name: Lint the read-only SSH script
+        run: |
+          node --input-type=module -e 'import { probe } from "./lib/ssh.mjs"; process.stdout.write(probe)' > "$RUNNER_TEMP/probe.sh"
+          sh -n "$RUNNER_TEMP/probe.sh"
+          shellcheck -s sh "$RUNNER_TEMP/probe.sh"
+      - name: Render both languages with synthetic readings
+        run: |
+          node tools/preview.mjs "$RUNNER_TEMP/panel.html"
+          for lang in en ja; do
+            google-chrome --headless --no-first-run --disable-background-networking \
+              --user-data-dir="$RUNNER_TEMP/chrome-$lang" --dump-dom \
+              "file://$RUNNER_TEMP/panel.html#$lang" > "$RUNNER_TEMP/$lang.html"
+            node .github/scripts/check-render.mjs "$RUNNER_TEMP/$lang.html" "$lang"
+          done
+
+  orca:
+    name: Orca plugin on macOS
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify the supported Orca release before extracting it
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --max-time 180 \
+            --output orca.zip https://github.com/stablyai/orca/releases/download/v1.4.315/Orca-1.4.315-arm64-mac.zip
+          echo 'dc3bc688bce9493f8f685f843dab796386dcce64bf2bcc54117174bd30a09fb3  orca.zip' | shasum -a 256 --check
+          ditto -x -k orca.zip desktop
+      - name: Validate manifest, inspect access and run Orca checks
+        run: |
+          cli="$RUNNER_TEMP/desktop/Orca.app/Contents/Resources/bin/orca"
+          "$cli" --version
+          "$cli" plugin validate . --json
+          "$cli" plugin inspect . --json
+          "$cli" plugin test . --json
+          "$cli" plugin check . --json
+
+  dependencies:
+    name: Dependency review
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && !github.event.created)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          base-ref: ${{ github.event.pull_request.base.sha || github.event.before }}
+          head-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fail-on-severity: moderate
+          comment-summary-in-pr: never

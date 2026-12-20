@@ -1,5 +1,7 @@
 # Usage Monitor for Orca
 
+[![CI](https://github.com/moguone/orca-usage-monitor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moguone/orca-usage-monitor/actions/workflows/ci.yml)
+
 [日本語](README.ja.md) · [Releases](https://github.com/moguone/orca-usage-monitor/releases) · [Contributing](CONTRIBUTING.md)
 
 **Watch this Mac’s CPU, memory and disk space alongside Codex and Claude Code usage.** Click the CPU and RAM readout in Orca’s status bar to open the panel. Add one SSH host to compare both machines without switching views.
