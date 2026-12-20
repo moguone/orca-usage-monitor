@@ -18,7 +18,7 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.3.2`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.3.3`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
 
 ## Choose what to show
 
@@ -32,7 +32,7 @@ Open **View** in the panel header. All six items are on by default. Orca saves c
 
 ## What the numbers mean
 
-- Local CPU uses the difference between per-core counters every three seconds. The graph keeps one minute in memory. RAM estimates anonymous, wired and compressed pages minus purgeable pages from `vm_stat`. Swap comes from `sysctl`. These figures can differ from Activity Monitor.
+- The panel samples local CPU and memory about every three seconds and keeps one minute of history. Once panel updates stop, the worker switches to a 15-second interval for the status bar. Reopening the panel restores the faster interval. CPU uses the difference between per-core counters. RAM estimates anonymous, wired and compressed pages minus purgeable pages from `vm_stat`. Swap comes from `sysctl`. These figures can differ from Activity Monitor.
 - On macOS the pressure dot and label show the system’s **Normal**, **Warning** or **Critical** level. The [kernel exports these levels](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_memorystatus_notify.c) independently of the RAM percentage. Linux hosts with [PSI](https://docs.kernel.org/accounting/psi.html) show the 10-second average of time with at least one task stalled for memory.
 - **Disk usage** shows used space / total capacity. The used amount is the total minus space available to the current user, so it includes any reserved space. It covers the data volume on macOS (falling back to `/`) and `/` on Linux. Local disk checks run about every 30 seconds. Missing readings show a dash.
 ### Account usage
@@ -47,7 +47,7 @@ Open **View** in the panel header. All six items are on by default. Orca saves c
 
 Only reported windows appear. A dash or **Usage unavailable** means there is no current reading. An expired window waits for a fresh reading. **Previous reading** marks a value older than 30 minutes or a provider error with a prior timestamp.
 
-The panel reuses successful account checks for five minutes. Use the refresh button to check again after a 15-second cooldown. Orca controls when it contacts providers, so the **Updated** time can stay the same.
+The panel updates quota rows when a reading or mode changes, or when a countdown, expiry or stale indicator needs to change. It reuses successful account checks for five minutes. Use the refresh button to check again after a 15-second cooldown. Orca controls when it contacts providers, so the **Updated** time can stay the same.
 
 ## Monitor an SSH host
 

@@ -2,6 +2,14 @@ import { addPoint, bar } from './lib/metrics.mjs'
 import { cli, label, localSampler, localUsage, openPanel } from './lib/sources.mjs'
 import { parseAliases, sampleSsh } from './lib/ssh.mjs'
 
+// Closing a sidebar can destroy the page without a visibility event.
+// A short lease lets the status bar keep working with no panel attached.
+const PANEL_LEASE = 15000
+const LOCAL_ACTIVE = 3000
+const LOCAL_IDLE = 15000
+const SSH_ACTIVE = 10000
+const SSH_IDLE = 30000
+
 let dispose
 
 export default function activate(orca) {
@@ -23,7 +31,7 @@ export function deactivate() {
 
 export function start(orca, io) {
   let stopped = false, enabled = false, panelUntil = 0, revision = 0
-  let lastBar, usage = null, aliases = [], localLabel = 'Local Mac'
+  let lastBar, usage = null, usageRevision = 0, aliases = [], localLabel = 'Local Mac'
   let display = {}
   const local = { alias: '', read: io.local(), history: [], metrics: null, at: null, error: null }
   let remote = null
@@ -33,12 +41,13 @@ export function start(orca, io) {
 
   function publish() {
     if (stopped) return
-    const data = {
-      aliases, localLabel, usage, display, local: snapshot(local),
-      remote: remote ? { alias: remote.alias, ...snapshot(remote) } : null
+    if (visible()) {
+      orca.panels.post('view', {
+        aliases, localLabel, usage, usageRevision, display, local: snapshot(local),
+        remote: remote ? { alias: remote.alias, ...snapshot(remote) } : null
+      })
     }
-    if (visible()) orca.panels.post('view', data)
-    const item = bar(data)
+    const item = bar({ localLabel, local, remote, display })
     if (item.tooltip === lastBar?.tooltip && item.tone === lastBar.tone && item.visible === lastBar.visible) return
     lastBar = item
     void orca.host.call('statusBar.update', item).catch(() => { lastBar = null })
@@ -63,8 +72,20 @@ export function start(orca, io) {
     publish()
     // Do not keep trying a failed SSH login. Refresh explicitly to retry.
     if (t.alias && t.error) return
-    const period = t.alias ? (visible() ? 10000 : 30000) : 3000
+    const period = t.alias ? (visible() ? SSH_ACTIVE : SSH_IDLE)
+      : (visible() ? LOCAL_ACTIVE : LOCAL_IDLE)
     t.timer = setTimeout(() => { void sample(t) }, period)
+  }
+
+  function resume(t, period) {
+    if (t.busy || (t.alias && t.error)) return
+    const age = Date.now() - t.at
+    if (t.at === null || age >= period || age < 0) {
+      void sample(t)
+    } else {
+      clearTimeout(t.timer)
+      t.timer = setTimeout(() => { void sample(t) }, period - age)
+    }
   }
 
   // Only the optional SSH sampler is replaced. Keep the local CPU baseline,
@@ -89,12 +110,14 @@ export function start(orca, io) {
     const result = await io.usage.get(force).catch(() => ({ state: 'error', rates: null }))
     if (!result || stopped || version !== revision || result === usage) return
     usage = result
+    usageRevision++
     publish()
   }
 
   function disableUsage() {
     enabled = false
     usage = { state: 'disabled', rates: null }
+    usageRevision++
     display = { ...display, showUsage: false }
     io.usage.clear()
   }
@@ -133,11 +156,15 @@ export function start(orca, io) {
     orca.panels.handle('pick', input => ({ok: select(input?.alias)})),
     orca.panels.handle('watch', input => {
       const opening = !visible()
-      panelUntil = Date.now() + 15000
-      publish()
-      if (input?.refresh) void sample(local)
-      if (remote && (input?.refresh || (opening && !remote.error && Date.now() - remote.at > 10000))) {
-        void sample(remote)
+      panelUntil = Date.now() + PANEL_LEASE
+      // A freshly mounted page needs a snapshot even within the previous lease.
+      if (opening || input?.snapshot || input?.refresh) publish()
+      if (input?.refresh) {
+        void sample(local)
+        if (remote) void sample(remote)
+      } else if (opening) {
+        resume(local, LOCAL_ACTIVE)
+        if (remote) resume(remote, SSH_ACTIVE)
       }
       void refreshUsage(input?.refresh === true)
       return { ok: true }

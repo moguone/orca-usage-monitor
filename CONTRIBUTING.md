@@ -7,7 +7,7 @@ Keep the runtime dependency-free. Please include a regression test with behavior
 [CI](https://github.com/moguone/orca-usage-monitor/actions/workflows/ci.yml) runs on pull requests, pushes to main, version tags and manual dispatch. The workflow has read-only repository permissions.
 
 - Run the Node test suite on Node.js 22, 24 and 26.
-- Check JavaScript syntax, local documentation links and images, the documented install version and the SSH probe with ShellCheck. Render the synthetic English and Japanese panels in headless Chrome.
+- Check JavaScript syntax, local documentation links and images, the documented install version and the SSH probe with ShellCheck. Render the synthetic English and Japanese panels in headless Chrome. Verify that identical samples cause no DOM mutations and local updates reuse SVG nodes without changing the SSH or account sections.
 - Verify the SHA-256 of the pinned Orca macOS archive before running its plugin checks. When changing the minimum Orca version, review the release URL and checksum in the workflow together.
 - Review dependency changes in pull requests and updates to main. Version tags must match `orca-plugin.json`.
 

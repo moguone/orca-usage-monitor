@@ -20,7 +20,7 @@ const history = [22,18,29,23,33,51,45,66,29,32,22,18,23,29,43,37,41,27,24,34].ma
 history.at(-1).memory = 68
 const disk = (free, total) => diskSpace(Math.round(free * 1024), Math.round(total * 1024), MiB)
 const data = {
-  display:{}, localLabel:'Local Mac', aliases:['build-mac','lab'],
+  usageRevision:1, display:{}, localLabel:'Local Mac', aliases:['build-mac','lab'],
   local:{metrics:{cpu:34,used:21.76*1024**3,total:32*1024**3,swap:0.75*1024**3,
     pressure:{level:'normal'},disk:disk(202.1,460.4)},at:now,history},
   remote:{alias:'build-mac',metrics:{cpu:72,used:7.2*1024**3,total:16*1024**3,swap:0,
