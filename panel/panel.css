@@ -73,15 +73,15 @@ footer { line-height: 1.65 }
   .switch button { padding-inline: 5px }
 }
 
-#hosts, #save {
+#viewOptions, #hosts, #save {
   padding: 4px 9px;
   color: var(--text);
   border: 1px solid var(--border);
   font-size: 12px;
   flex-shrink: 0;
 }
-#hosts { margin-left: auto }
-#hosts[aria-expanded=true] { color: var(--cpu); border-color: var(--cpu) }
+#viewOptions { margin-left: auto }
+#viewOptions[aria-expanded=true], #hosts[aria-expanded=true] { color: var(--cpu); border-color: var(--cpu) }
 #connections { padding: 10px 0 14px; border-bottom: 1px solid var(--border) }
 #choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px }
 #choices button { max-width: 100%; overflow-wrap: anywhere; padding: 6px 9px; border: 1px solid var(--border) }
@@ -112,4 +112,25 @@ footer { line-height: 1.65 }
 @media (max-width: 230px) {
   .dual .metric { grid-template-columns: 3.9em minmax(12px, 1fr) 4.1em; column-gap: 4px }
   .dual .metric b { font-size: 14px }
+}
+
+#preferences { padding: 10px 0; border-bottom: 1px solid var(--border) }
+#visibility { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px }
+#visibility label { display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 5px 1px; font-size: 12px }
+#visibility input { flex: none; width: 14px; height: 14px; accent-color: var(--cpu); margin: 0 }
+#visibilityError { font-size: 12px }
+.readout { font-size: 12px; margin-top: 8px; flex-wrap: wrap; gap: 2px 8px }
+.readout > b { margin-left: auto; display: inline-flex; align-items: center; gap: 6px }
+.readout > span { color: var(--muted) }
+.readout small { font-size: 11px; color: var(--muted); font-weight: 400 }
+.level { --critical:#ff8985 }
+:root.light .level { --critical:#b32026 }
+.level::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.level.normal { color: var(--cpu) }
+.level.warning { color: var(--warn) }
+.level.critical { color: var(--critical) }
+@media(max-width: 300px) {
+  #visibility { grid-template-columns: 1fr }
+  #viewOptions, #hosts { padding: 4px 6px }
+  header { gap: 4px }
 }

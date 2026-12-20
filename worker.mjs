@@ -24,6 +24,7 @@ export function deactivate() {
 export function start(orca, io) {
   let stopped = false, enabled = false, panelUntil = 0, revision = 0
   let lastBar, usage = null, aliases = [], localLabel = 'Local Mac'
+  let display = {}
   const local = { alias: '', read: io.local(), history: [], metrics: null, at: null, error: null }
   let remote = null
   const active = t => !stopped && (t === local || t === remote)
@@ -33,12 +34,12 @@ export function start(orca, io) {
   function publish() {
     if (stopped) return
     const data = {
-      aliases, localLabel, usage, local: snapshot(local),
+      aliases, localLabel, usage, display, local: snapshot(local),
       remote: remote ? { alias: remote.alias, ...snapshot(remote) } : null
     }
     if (visible()) orca.panels.post('view', data)
     const item = bar(data)
-    if (item.tooltip === lastBar?.tooltip && item.tone === lastBar.tone) return
+    if (item.tooltip === lastBar?.tooltip && item.tone === lastBar.tone && item.visible === lastBar.visible) return
     lastBar = item
     void orca.host.call('statusBar.update', item).catch(() => { lastBar = null })
   }
@@ -99,6 +100,11 @@ export function start(orca, io) {
     aliases = parseAliases(settings?.sshHosts) ?? []
     localLabel = label(settings?.localLabel, 'Local Mac')
     enabled = !!settings && settings.showUsage !== false
+    display = {
+      showCpu: settings?.showCpu !== false, showMemory: settings?.showMemory !== false,
+      showSwap: settings?.showSwap !== false, showPressure: settings?.showPressure !== false,
+      showDisk: settings?.showDisk !== false, showUsage: enabled
+    }
     if (!enabled) usage = { state: 'disabled', rates: null }
     else if (usage?.state === 'disabled') usage = null
     if (remote && !aliases.includes(remote.alias)) select('')

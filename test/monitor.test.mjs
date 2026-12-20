@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addPoint, bar, cpuCounters, cpuPercent, memoryUsed, swapUsed, MiB } from '../lib/metrics.mjs'
+import { addPoint, diskSpace, macPressure, cpuCounters, cpuPercent, memoryUsed, swapUsed, MiB } from '../lib/metrics.mjs'
 import { cleanUsage, extractUsage, usageCache } from '../lib/usage.mjs'
 import { openPanel } from '../lib/sources.mjs'
 
@@ -95,4 +95,19 @@ test('opens the installed publisher key and refuses ambiguous copies', async () 
   await openPanel(async args => args[1]==='list'?{plugins:[row]}:(opened=args))
   assert.deepEqual(opened,['plugin','open',row.pluginKey,'--panel','monitor'])
   await assert.rejects(openPanel(async () => ({plugins:[row,row]})))
+})
+
+test('Darwin reports memory pressure as a dispatch flag', () => {
+  assert.deepEqual(macPressure('1\n'),{level:'normal'})
+  assert.deepEqual(macPressure('2'),{level:'warning'})
+  assert.deepEqual(macPressure('4'),{level:'critical'})
+  for (const value of [undefined,'','0','3','12','error']) assert.equal(macPressure(value),null)
+})
+
+test('disk availability distinguishes full, unavailable and invalid disks', () => {
+  assert.deepEqual(diskSpace(0, 100, 4096), {available:0, total:409600})
+  assert.deepEqual(diskSpace(75, 100, 4096), {available:307200, total:409600})
+  for (const args of [[0,0,1024],[2,1,1024],[0,1,-1],[undefined,40,4096],[-2,100,4096],[1,2**50,4096]]) {
+    assert.equal(diskSpace(...args),null)
+  }
 })

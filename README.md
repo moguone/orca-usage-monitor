@@ -2,9 +2,9 @@
 
 [日本語](README.ja.md) · [Releases](https://github.com/moguone/orca-usage-monitor/releases) · [Contributing](CONTRIBUTING.md)
 
-**See this Mac’s CPU, memory and swap alongside an optional SSH host and local Codex and Claude Code usage.** Click the CPU and RAM readout in Orca’s status bar for the right sidebar.
+**See CPU, memory pressure and free disk space on this Mac and an optional SSH host, alongside local Codex and Claude Code usage.** Click the CPU and RAM readout in Orca’s status bar for the right sidebar.
 
-<img src="docs/images/panel-en.png" width="320" alt="Usage Monitor with CPU and memory charts, Codex credits and free resets, Claude weekly and Fable limits and monthly spend">
+<img src="docs/images/panel-en.png" width="320" alt="CPU, memory pressure and free disk space on two machines, plus local Codex and Claude Code usage">
 
 *The actual panel rendered with sample values. English and Japanese follow Orca’s language.*
 
@@ -16,11 +16,19 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.2.1`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.3.0`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+
+## Choose what to show
+
+Open **View** in the panel header to toggle CPU, memory, swap, memory pressure, free disk space and AI usage. Orca saves the choices in this plugin’s settings on the viewing Mac. The same choices apply to both machines. CPU and memory also control the status bar. Hide both to remove the readout and open the panel again from the right sidebar.
+
+Hiding machine metrics only changes their visibility. **Disconnect** stops SSH checks. Turning off AI usage stops new account checks.
 
 ## What the numbers mean
 
 - Local CPU uses the difference between per-core counters every three seconds. The graph keeps one minute in memory. RAM estimates anonymous, wired and compressed pages minus purgeable pages from `vm_stat`. Swap comes from `sysctl`. These figures can differ from Activity Monitor.
+- On macOS the pressure dot and label show the system’s **Normal**, **Warning** or **Critical** level. The [kernel exports these levels](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_memorystatus_notify.c) independently of the RAM percentage. Linux hosts with [PSI](https://docs.kernel.org/accounting/psi.html) show the 10-second average of time with at least one task stalled for memory.
+- **Free disk space** shows space available to the current user and total capacity. It covers the data volume on macOS (falling back to `/`) and `/` on Linux. Local disk checks run about every 30 seconds. Missing readings show a dash.
 - The panel opens in **Used** mode. Select **Left** to see remaining percentages and bars. Windows and balances appear when Orca reports them. Check each row’s reset time and the last successful reading. Codex can show credits and free resets with the next expiry. Claude can show the separate weekly Fable limit and monthly extra usage.
 - **Usage on this Mac** refers to the viewing Mac’s active accounts. Local metrics stay visible in the panel and status bar throughout the SSH session. A terminal can still be using a different account. Multiple sessions on the same account share a quota. The plugin cannot spend credits or redeem resets.
 - While the panel is open, account reads are cached for five minutes. Refresh retries after a 15-second cooldown. Orca controls when it queries providers. An old reading is marked after 30 minutes or on provider error. An elapsed window shows a dash until updated. Missing data never implies zero.
@@ -37,7 +45,7 @@ Enter up to 12 simple names using letters, digits, dots, underscores and hyphens
 
 While selected, a host is sampled about every 10 seconds while viewing the panel and every 30 seconds for the status bar when closed. At most one SSH check runs at a time. On failure, SSH readings clear and SSH polling stops. Local readings and their history continue. Resolve connectivity or sign-in in Terminal and click refresh to retry. Use non-interactive SSH authentication with an already trusted host key.
 
-The [fixed read-only script](lib/ssh.mjs) runs via system OpenSSH and `/bin/sh`. On macOS it uses a one-second CPU sample from `top`, the same memory formula as local, and `sysctl` for swap. Linux uses CPU deltas from `/proc/stat` and available memory and swap from `/proc/meminfo`. Only machine statistics come back. The plugin does not submit provider requests on the SSH host.
+The [fixed read-only script](lib/ssh.mjs) runs via system OpenSSH and `/bin/sh`. On macOS it uses a one-second CPU sample from `top`, the same memory formula as local, and `sysctl` for swap. Linux uses CPU deltas from `/proc/stat`, memory and swap from `/proc/meminfo`, and memory stalls from `/proc/pressure/memory` when available. Both read available disk blocks with `df -Pk`. Only machine statistics come back. The plugin does not submit provider requests on the SSH host.
 
 ## Access and privacy
 

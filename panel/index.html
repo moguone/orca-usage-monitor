@@ -9,6 +9,7 @@
 <body>
   <header>
     <div class="host"><i id="dot"></i><b id="machine">Usage Monitor</b></div>
+    <button id="viewOptions" aria-controls="preferences" aria-expanded="false"></button>
     <button id="hosts" aria-controls="connections" aria-expanded="false">SSH</button>
     <button id="refresh" aria-label="Refresh" title="Refresh">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -17,6 +18,10 @@
       </svg>
     </button>
   </header>
+  <section id="preferences" hidden>
+    <div id="visibility" role="group"></div>
+    <p id="visibilityError" class="warn" role="alert"></p>
+  </section>
   <section id="connections" hidden>
     <div id="choices"></div>
     <form id="aliasesForm">

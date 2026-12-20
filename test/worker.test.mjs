@@ -148,3 +148,40 @@ test('status bar bounds long labels, includes both readings and warns for either
   data.remote = {alias:'desk',error:'auth',metrics:null}
   assert.equal(bar({...data,local:{metrics:local}}).tone,'warning')
 })
+
+test('visibility preferences load, update in place and keep the SSH target and history', async t => {
+  const settings = {sshHosts:'desk',showPressure:false,showDisk:false}
+  const {requests, calls, bars, last, changed} = await mount(t,settings)
+  assert.deepEqual(last().display, {showCpu:true,showMemory:true,showSwap:true,
+    showPressure:false,showDisk:false,showUsage:true})
+  requests.pick({alias:'desk'})
+  await flush()
+  const history = last().local.history
+  Object.assign(settings,{showMemory:false,showDisk:true,showPressure:true,showSwap:false})
+  await changed()
+  assert.equal(last().display.showDisk,true)
+  assert.equal(last().display.showPressure,true)
+  assert.equal(last().display.showSwap,false)
+  assert.equal(bars.at(-1).text,'Local Mac CPU 15% · SSH desk CPU 42%')
+  settings.showCpu=false
+  await changed()
+  assert.equal(bars.at(-1).visible,false)
+  settings.showMemory=true
+  await changed()
+  assert.equal(bars.at(-1).visible,true)
+  assert.equal(bars.at(-1).text,'Local Mac RAM 52% · SSH desk RAM 80%')
+  assert.equal(last().local.history,history)
+  assert.equal(last().remote.alias,'desk')
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].signal.aborted,false)
+})
+
+test('hidden bar metrics cannot trigger an unrelated warning', () => {
+  const high = {cpu:95,total:100,used:42}
+  const data = {localLabel:'Local',local:{metrics:high},display:{showCpu:false}}
+  assert.equal(bar(data).tone,'neutral')
+  assert.equal(bar(data).text,'Local RAM 42%')
+  assert.ok(!bar(data).tooltip.includes('CPU'))
+  data.display = {showMemory:false}
+  assert.equal(bar(data).tone,'warning')
+})

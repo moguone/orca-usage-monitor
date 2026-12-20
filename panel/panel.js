@@ -125,7 +125,32 @@ function provider(key, title, p, now) {
   return box
 }
 
-function drawMachine(data, compact) {
+function pressureLine(pressure) {
+  if (pressure?.some10 != null) {
+    return line(tr('メモリ待ち（PSI・10秒）','Memory stalls · PSI 10s'),
+      pressure.some10.toFixed(2) + '%', 'readout')
+  }
+  const level = pressure?.level
+  const names = {
+    normal: tr('正常','Normal'), warning: tr('注意','Warning'), critical: tr('危険','Critical')
+  }
+  const row = line(tr('メモリプレッシャー','Memory pressure'), names[level] || '—', 'readout')
+  if (level) row.lastChild.classList.add('level', level)
+  return row
+}
+
+function diskLine(disk) {
+  const row = line(tr('ディスク空き容量','Free disk space'), '—', 'readout')
+  if (!disk) return row
+  const { available, total } = disk
+  const free = available === 0 ? '0 B' : available < 1024 ** 2 ? '< 1 MiB'
+    : available < 1024 ** 3 ? fmt.format(Math.floor(available / 1024 ** 2)) + ' MiB'
+    : gb(available) + ' GiB'
+  row.lastChild.replaceChildren(node('span', free), node('small', '/ ' + gb(total) + ' GiB'))
+  return row
+}
+
+function drawMachine(data, compact, display) {
   const { metrics: m, error } = data
   const remote = !!data.alias
   const dot = $(remote ? 'remoteDot' : 'dot')
@@ -147,18 +172,25 @@ function drawMachine(data, compact) {
   if (!m) return
   const ram = m.total && m.used != null ? 100 * m.used / m.total : null
   const capacity = gb(m.used) + ' / ' + gb(m.total) + ' GiB'
-  const swap = m.swap == null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB'
-  container.append(
-    metric('cpu', compact ? 'CPU' : tr('CPU 使用率','CPU'), percent(m.cpu),
-      tr('直近60秒','Last 60 seconds'), tr('現在','Now'), 'cpu', data, compact),
-    metric('memory', compact ? tr('メモリ','Memory') : tr('メモリ使用量','Memory'),
-      percent(ram), capacity, swap, 'mem', data, compact)
-  )
-  if (compact) {
+  const swap = display.showSwap === false ? '' : tr('スワップ ','Swap ') + (m.swap == null ? '—' : gb(m.swap) + ' GiB')
+  const memory = display.showMemory !== false
+  if (display.showCpu !== false) {
+    container.append(metric('cpu', compact ? 'CPU' : tr('CPU 使用率','CPU'), percent(m.cpu),
+      tr('直近60秒','Last 60 seconds'), tr('現在','Now'), 'cpu', data, compact))
+  }
+  if (memory) {
+    container.append(metric('memory', compact ? tr('メモリ','Memory') : tr('メモリ使用量','Memory'),
+      percent(ram), capacity, swap, 'mem', data, compact))
+  }
+  if (compact && memory) {
     const detail = line(capacity, swap, 'muted')
     detail.classList.add('stats')
     container.append(detail)
+  } else if (!memory && swap) {
+    container.append(line(tr('スワップ','Swap'), m.swap == null ? '—' : gb(m.swap) + ' GiB', 'readout'))
   }
+  if (display.showPressure !== false) container.append(pressureLine(m.pressure))
+  if (display.showDisk !== false) container.append(diskLine(m.disk))
 }
 
 function draw(data) {
@@ -166,12 +198,16 @@ function draw(data) {
   $('machine').textContent = data.localLabel || 'Usage Monitor'
   updateChoices(data)
   document.body.classList.toggle('dual', !!data.remote)
-  drawMachine(data.local, !!data.remote)
+  const display = data.display || {}
+  for (const control of controls) {
+    if (!control.disabled) control.checked = display[control.name] !== false
+  }
+  drawMachine(data.local, !!data.remote, display)
   $('remote').hidden = !data.remote
   $('remoteName').textContent = data.remote?.alias || ''
-  if (data.remote) drawMachine(data.remote, true)
+  if (data.remote) drawMachine(data.remote, true, display)
   else $('remoteMetrics').replaceChildren()
-  const state = data.usage?.state
+  const state = display.showUsage === false ? 'disabled' : data.usage?.state
   $('accounts').hidden = state !== 'ready'
   $('providers').replaceChildren()
   if (state === 'ready') {
@@ -180,7 +216,7 @@ function draw(data) {
   }
   const notes = {
     ready:'',
-    disabled:tr('利用枠の取得はオフです。','Usage is turned off.'),
+    disabled:'',
     missing:tr('利用枠の情報がありません。Orca 標準の使用状況を確認してください。','No usage data. Check Usage in Orca.'),
     error:tr('Orca CLI から利用枠を取得できませんでした。','Could not read usage from Orca.')
   }
@@ -217,7 +253,48 @@ function updateChoices(data) {
   }
 }
 
+const controls = []
+const visibility = [
+  ['showCpu','CPU'],
+  ['showMemory',tr('メモリ','Memory')],
+  ['showSwap',tr('スワップ','Swap')],
+  ['showPressure',tr('メモリプレッシャー','Memory pressure')],
+  ['showDisk',tr('ディスク空き容量','Free disk space')],
+  ['showUsage',tr('AI 利用枠','AI usage')]
+]
+for (const [name, text] of visibility) {
+  const label = node('label')
+  const input = node('input')
+  input.type = 'checkbox'
+  input.name = name
+  input.checked = true
+  input.onchange = async () => {
+    const checked = input.checked
+    input.disabled = true
+    $('visibilityError').textContent = ''
+    try {
+      await orca.host.call('settings.set', {key:name, value:checked})
+    } catch {
+      input.checked = !checked
+      $('visibilityError').textContent = tr('表示設定を保存できませんでした。','Could not save display settings.')
+    } finally { input.disabled = false }
+  }
+  controls.push(input)
+  label.append(input, node('span',text))
+  $('visibility').append(label)
+}
+
+function preferences(open) {
+  $('preferences').hidden = !open
+  $('viewOptions').setAttribute('aria-expanded',String(open))
+  if (open) connections(false)
+}
+$('viewOptions').textContent = tr('表示','View')
+$('visibility').setAttribute('aria-label', tr('表示する項目','Visible items'))
+$('viewOptions').onclick = () => preferences($('preferences').hidden)
+
 function connections(open) {
+  if (open) preferences(false)
   $('connections').hidden = !open
   $('hosts').setAttribute('aria-expanded',String(open))
   $('formError').textContent = ''
@@ -249,7 +326,7 @@ $('aliasesForm').onsubmit = async event => {
     $('formError').textContent = tr('接続名を保存できませんでした。','Could not save SSH aliases.')
   }
 }
-document.addEventListener('keydown', event => { if (event.key === 'Escape') connections(false) })
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { connections(false); preferences(false) } })
 $('accountCaption').textContent = tr('このMacの利用枠','Usage on this Mac')
 $('left').textContent = tr('残り','Left')
 $('used').textContent = tr('使用済み','Used')

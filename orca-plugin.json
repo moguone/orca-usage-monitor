@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.2.1",
-  "description": "Monitor this Mac and an optional SSH host together, plus local Codex and Claude Code usage. No workspace access.",
+  "version": "0.3.0",
+  "description": "Monitor local and SSH CPU, memory pressure, disk space and more, alongside Codex and Claude Code usage.",
   "license": "MIT",
   "repository": "https://github.com/moguone/orca-usage-monitor",
   "engines": {
@@ -45,6 +45,36 @@
         "title": "Local Mac label / この Mac の表示名",
         "default": "Local Mac",
         "maxLength": 24
+      },
+      {
+        "key": "showCpu",
+        "type": "boolean",
+        "title": "CPU",
+        "default": true
+      },
+      {
+        "key": "showMemory",
+        "type": "boolean",
+        "title": "Memory / メモリ",
+        "default": true
+      },
+      {
+        "key": "showSwap",
+        "type": "boolean",
+        "title": "Swap / スワップ",
+        "default": true
+      },
+      {
+        "key": "showPressure",
+        "type": "boolean",
+        "title": "Memory pressure / メモリプレッシャー",
+        "default": true
+      },
+      {
+        "key": "showDisk",
+        "type": "boolean",
+        "title": "Free disk space / ディスク空き容量",
+        "default": true
       },
       {
         "key": "showUsage",
