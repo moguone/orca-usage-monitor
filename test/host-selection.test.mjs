@@ -37,8 +37,9 @@ test('the picker only offers the verified catalog and never retains raw rows', a
   assert.deepEqual(result,[other])
 })
 
-test('a lost focus previews one host without reading accounts, and the picker is reversible',async t => {
+test('a missing focus previews the sole peer, uses local accounts in basic mode and supports switching',async t => {
   let focus, usageReads = 0
+  const here = {state:'ready',rates:{codex:{weekly:{usedPercent:7}},claude:null}}
   const frames = [], handlers = {}
   const api = {
     host:{async call(name) {
@@ -51,7 +52,7 @@ test('a lost focus previews one host without reading accounts, and the picker is
   }
   const io = {
     sample:async()=>({cpu:10,total:50,used:30,swap:0,load:null}),
-    usage:async()=>{usageReads++;return {state:'missing',rates:null}},
+    usage:async()=>{usageReads++;return here},
     async call(args){
       if(args[0]==='environment') return {environments:[{id:'box',name:'Desk'}]}
       if(args[0]==='plugin') return null
@@ -66,24 +67,70 @@ test('a lost focus previews one host without reading accounts, and the picker is
   assert.equal(frames.at(-1).source,'basic')
   assert.equal(frames.at(-1).label,'Desk')
   assert.equal(frames.at(-1).fallback,true)
-  assert.equal(usageReads,0)
+  assert.equal(usageReads,1)
+  assert.equal(frames.at(-1).usage,here)
+  assert.equal(frames.at(-1).metrics.load,1.8)
   assert.equal(handlers.pick({index:5}).ok,false)
   assert.equal(handlers.pick({index:1}).ok,true)
   await flush()
   assert.equal(frames.at(-1).source,'local')
   assert.equal(frames.at(-1).metrics.cpu,10)
-  assert.equal(usageReads,1)
+  assert.equal(usageReads,2)
   focus({context:null})
   await flush()
   assert.equal(frames.at(-1).picked,1)
   handlers.pick({index:2})
   await flush()
   assert.equal(frames.at(-1).source,'basic')
-  assert.equal(frames.at(-1).usage,null)
+  assert.equal(frames.at(-1).usage,here)
   assert.equal(frames.at(-1).fallback,false)
   assert.equal(frames.at(-1).history.length,1)
   handlers.pick({index:0})
   await flush()
   assert.equal(frames.at(-1).picked,0)
   assert.equal(frames.at(-1).fallback,true)
+})
+
+test('basic macOS diagnostics label pressure headroom and keep a consistent graph scale', async () => {
+  const { basicMetrics, addPoint } = await import('../lib/metrics.mjs')
+  const metrics = basicMetrics({usedMemory:10,totalMemory:100,loadAverage1m:1.9,availableMemorySource:'memory-pressure'})
+  assert.equal(metrics.pressureBased,true)
+  assert.equal(addPoint([],60000,metrics)[0].memory,90)
+  assert.equal(bar({metrics,label:'Desk',source:'basic'}).text,'Desk  Load 1.90  Est. avail 90%')
+  assert.equal(bar({metrics,label:'Desk',source:'basic'}).tone,'neutral')
+})
+
+test('a peer becoming available cannot paint a delayed local balance as remote', async t => {
+  let finish, online = false
+  const frames = [], requests = {}
+  const api = {
+    host:{async call(name) {
+      if(name==='settings.get') return {settings:{showUsage:true}}
+      if(name==='workspace.readContext') return {workspaceId:'identity:wt2:runtime%3Abox:x'}
+    }},
+    settings:{onDidChange(){}},commands:{register(){}},events:{on(){}},
+    panels:{handle(name,fn){requests[name]=fn},post(_,data){frames.push(data)}}
+  }
+  const io = {
+    usage:()=>new Promise(resolve=>{finish=resolve}),
+    async call(args) {
+      if (args[0]==='environment') return {environments:[{id:'box',name:'Desk'}]}
+      if (args[0]==='diagnostics') return {host:{totalMemory:100,usedMemory:50,loadAverage1m:1.9}}
+      if (!online) return null
+      return {result:{version:1,metrics:{cpu:12,total:100,used:30},usage:{state:'ready',
+        rates:{codex:{status:'ok',weekly:{usedPercent:36}}}}}}
+    },abort(){}
+  }
+  t.after(start(api,io))
+  await flush()
+  requests.watch({})
+  await flush()
+  assert.equal(frames.at(-1).source,'basic')
+  online=true
+  requests.watch({refresh:true})
+  await flush()
+  finish({state:'ready',rates:{codex:{weekly:{usedPercent:99}}}})
+  await flush()
+  assert.equal(frames.at(-1).source,'peer')
+  assert.equal(frames.at(-1).usage.rates.codex.weekly.usedPercent,36)
 })

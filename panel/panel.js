@@ -153,10 +153,17 @@ function draw(data) {
       $('metrics').append(metric('cpu',tr('CPU 使用率','CPU'),percent(m.cpu),
         tr('直近60秒', 'Last 60 seconds'), tr('現在','Now'),'cpu',data))
     }
-    $('metrics').append(metric('memory',tr('メモリ使用量','Memory'),percent(ram),
-      gb(m.used) + ' / ' + gb(m.total) + ' GiB',
-      m.swap === null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB','mem',data))
+    if (m.pressureBased) {
+      $('metrics').append(metric('memory',tr('メモリ余力（推定）','Est. memory available'),
+        percent(ram == null ? null : 100-ram), 'macOS · memory_pressure', '', 'mem',data))
+    } else {
+      $('metrics').append(metric('memory',tr('メモリ使用量','Memory'),percent(ram),
+        gb(m.used) + ' / ' + gb(m.total) + ' GiB',
+        m.swap === null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB','mem',data))
+    }
   }
+  $('accountCaption').textContent = data.source === 'basic'
+    ? tr('このMacの利用枠','Usage on this Mac') : tr('アカウントの利用枠','Account usage')
   const state = data.usage?.state
   $('accounts').hidden = state !== 'ready'
   $('providers').replaceChildren()
@@ -170,9 +177,7 @@ function draw(data) {
     missing:tr('利用枠の情報がありません。Orca 標準の使用状況を確認してください。','No usage data. Check Usage in Orca.'),
     error:tr('Orca CLI から利用枠を取得できませんでした。','Could not read usage from Orca.')
   }
-  const basic = tr('CPU 使用率と利用枠の表示には、相手の Mac で開発フォルダ版の共有を有効にしてください。','For CPU and usage, enable sharing on the other Mac’s development copy.')
-  $('note').textContent = data.source === 'basic' ? basic :
-    notes[state] ?? (m ? tr('利用枠を取得中…','Reading usage…') : '')
+  $('note').textContent = notes[state] ?? (m ? tr('利用枠を取得中…','Reading usage…') : '')
   $('note').hidden = !$('note').textContent
 }
 
@@ -185,7 +190,6 @@ function setMode(next) {
 
 $('left').textContent = tr('残り','Left')
 $('used').textContent = tr('使用済み','Used')
-$('accountCaption').textContent = tr('アカウントの利用枠','Account usage')
 $('left').onclick = () => setMode(false)
 $('used').onclick = () => setMode(true)
 $('refresh').title = tr('今すぐ更新','Refresh now')

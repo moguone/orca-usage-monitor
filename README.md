@@ -16,18 +16,20 @@ Requires macOS and [Orca desktop](https://orca.dev/) 1.4.315 or newer in `/Appli
 2. Check the source, commit and permissions, then install and enable the plugin. See [Orca’s installation guide](https://orca.dev/docs/plugins/overview).
 3. Click **CPU … RAM …** on the right of the status bar, or select **Usage Monitor** in the right sidebar. Give the first CPU sample a few seconds. Set **Local Mac label** in plugin settings to distinguish machines.
 
-The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.1.2`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
+The CLI also accepts `orca plugin install moguone/orca-usage-monitor@v0.1.3`. Review its permission prompt before approving. Keep one enabled copy per Mac so the button can identify its panel.
 
 ## What the numbers mean
 
 - Local CPU uses the difference between per-core counters every three seconds. The graph keeps one minute in memory. RAM estimates anonymous, wired and compressed pages minus purgeable pages from `vm_stat`. Swap comes from `sysctl`. These figures can differ from Activity Monitor.
 - The panel opens in **Used** mode. Select **Left** to see remaining percentages and bars. Windows and balances appear when Orca reports them. Check each row’s reset time and the last successful reading. Codex can show credits and free resets with the next expiry. Claude can show the separate weekly Fable limit and monthly extra usage.
-- The accounts are the ones active on that host. A terminal can still be using a different account. Multiple sessions on the same account share a quota. The plugin cannot spend credits or redeem resets.
+- **Usage on this Mac** refers to the viewing Mac’s active accounts. These can differ from accounts on the paired computer. A terminal can still be using a different account. Multiple sessions on the same account share a quota. The plugin cannot spend credits or redeem resets.
 - While the panel is open, account reads are cached for five minutes. Refresh retries after a 15-second cooldown. Orca controls when it queries providers. An old reading is marked after 30 minutes or on provider error. An elapsed window shows a dash until updated. Missing data never implies zero.
 
 ## Paired Macs
 
-The monitor follows the focused workspace through Orca’s host ID. Use the header picker to select a machine manually. In **Auto**, if the workspace host is unknown and exactly one paired server is registered, the panel previews it with a warning and a **?** in the bar. Select its name to explicitly monitor that machine. Plain SSH is unsupported. A paired Orca server can supply memory and **one-minute load average** through Orca diagnostics. The basic view refreshes about every 30 seconds. Load measures runnable work and has no percentage unit.
+The monitor follows the focused workspace through Orca’s host ID. Use the header picker to select a machine manually. In **Auto**, if the workspace host is unknown and exactly one paired server is registered, the panel previews it with a warning and a **?** in the bar. Select its name to explicitly monitor that machine. Plain SSH is unsupported. A paired Orca server can supply memory and **one-minute load average** through Orca diagnostics. The basic view refreshes about every 30 seconds. Load measures runnable work and has no percentage unit. When macOS reports memory through `memory_pressure`, the panel shows estimated available capacity. This is distinct from free physical RAM.
+
+With Git installs on both Macs, the basic view combines paired-host metrics above and **Usage on this Mac** below. The latter reads the viewing Mac because `orca account list` does not support remote queries.
 
 For measured CPU, swap and quotas on another Mac, the current Orca CLI supports direct plugin requests only to **development folders**. On the monitored Mac, check out a reviewed revision in a dedicated directory, load the folder via **Settings → Plugins → Development folders**, review access, then enable **Share metrics with paired clients**. Keep the viewing Mac on the normal Git install. The remote feature is experimental.
 

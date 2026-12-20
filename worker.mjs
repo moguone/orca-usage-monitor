@@ -35,7 +35,7 @@ export function start(orca, io) {
     if (!current(t)) return
     const data = {
       label: t.label, source: t.source, metrics: t.metrics, history: t.history,
-      at: t.at, usage: enabled() ? t.usage : disabled,
+      at: t.at, usage: enabled() ? (t.source === 'basic' ? t.localUsage : t.usage) : disabled,
       peers: peers.map(p => p.label), fallback: t.fallback === true,
       picked: pinned === 'local' ? 1 : pinned ? peers.findIndex(p => p.id === pinned) + 2 : 0
     }
@@ -50,6 +50,7 @@ export function start(orca, io) {
 
   function update(t, metrics, at) {
     if (!current(t)) return
+    if (!!t.metrics?.pressureBased !== !!metrics?.pressureBased) t.history = []
     t.metrics = metrics
     t.at = at
     t.history = addPoint(t.history, at, metrics)
@@ -57,12 +58,18 @@ export function start(orca, io) {
   }
 
   async function refreshUsage(t, force) {
-    if (!enabled() || !visible() || t.busy || t.kind !== 'local') return
-    t.busy = true
+    if (!enabled() || !visible() || t.readingUsage) return
+    const basic = t.source === 'basic'
+    if (t.kind !== 'local' && !basic) return
+    t.readingUsage = true
     try {
-      t.usage = await io.usage(force)
+      const result = await io.usage(force)
+      if (!current(t) || !enabled() || basic !== (t.source === 'basic')) return
+      // Keep this computer's account separate from data returned by a peer.
+      if (basic) t.localUsage = result
+      else t.usage = result
       publish(t)
-    } finally { t.busy = false }
+    } finally { t.readingUsage = false }
   }
 
   async function remote(t, force = false) {
@@ -75,10 +82,12 @@ export function start(orca, io) {
       const result = await pairedSnapshot(t.id, withUsage, force, io.call)
       if (!current(t)) return
       t.source = result.source
+      if (t.source !== 'basic') t.localUsage = null
       t.usage = result.usage
       t.needUsage = !enabled() ? false : !visible() && !t.fallback && t.source === 'peer'
       t.next = Date.now() + (t.source === 'basic' ? 30000 : visible() ? 6000 : 15000)
       update(t, result.metrics, Date.now())
+      if (result.source === 'basic') void refreshUsage(t, force)
     } catch {
       t.source = 'offline'
       t.usage = null
@@ -91,7 +100,7 @@ export function start(orca, io) {
     if (stopped) return
     const t = target
     if (t?.kind === 'paired') void remote(t)
-    if (t?.kind === 'local') void refreshUsage(t, false)
+    if (t) void refreshUsage(t, false)
     if (sampling || (t?.kind !== 'local' && !settings.servePeer)) return
     sampling = true
     try {
@@ -133,7 +142,7 @@ export function start(orca, io) {
       return
     }
     const t = { ...h, label: name, source: h.kind, metrics: null, history: [], at: null,
-      next: 0, busy: false, usage: null }
+      next: 0, busy: false, usage: null, localUsage: null }
     target = t
     publish(t)
     void tick()
@@ -192,7 +201,7 @@ export function start(orca, io) {
       const force = input?.refresh === true && (!t.refreshAt || Date.now() - t.refreshAt >= 15000)
       if (force) t.refreshAt = Date.now()
       if (t.kind === 'paired') void remote(t, force)
-      if (t.kind === 'local') void refreshUsage(t, force)
+      void refreshUsage(t, force)
     }
     // Panel data only goes through post(), not a CLI development request.
     return { ok: true }
@@ -213,7 +222,7 @@ export function start(orca, io) {
     if (stopped || token !== revision || version !== settingsVersion) return
     await focus(context)
     if (target?.kind === 'paired') target.needUsage = true
-    if (target && !enabled()) target.usage = null
+    if (target && !enabled()) target.usage = target.localUsage = null
     if (target) publish(target)
   }
   subscribe(orca.settings.onDidChange(() => { void configure() }))
