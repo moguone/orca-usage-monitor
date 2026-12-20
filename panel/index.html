@@ -9,7 +9,7 @@
 <body>
   <header>
     <div class="host"><i id="dot"></i><b id="machine">Usage Monitor</b></div>
-    <select id="target" aria-label="Monitor host" hidden></select>
+    <button id="hosts" aria-controls="connections" aria-expanded="false">SSH</button>
     <button id="refresh" aria-label="Refresh" title="Refresh">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -17,6 +17,19 @@
       </svg>
     </button>
   </header>
+  <section id="connections" hidden>
+    <div id="choices"></div>
+    <form id="aliasesForm">
+      <label for="aliases" id="aliasesLabel"></label>
+      <input id="aliases" maxlength="512" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="build-mac, lab">
+      <div class="row">
+        <small id="hint" class="muted"></small>
+        <button type="submit" id="save"></button>
+      </div>
+      <p id="formError" role="alert" class="warn"></p>
+    </form>
+  </section>
   <p id="info" role="status">…</p>
   <div id="metrics"></div>
   <section id="accounts" hidden>

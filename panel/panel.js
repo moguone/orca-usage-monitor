@@ -126,44 +126,32 @@ function provider(key, title, p, now) {
 function draw(data) {
   const now = Date.now()
   const m = data.metrics
-  $('machine').textContent = data.label
+  $('machine').textContent = data.alias || data.localLabel || 'Usage Monitor'
   $('dot').className = m ? 'live' : ''
-  const info = {
-    local:tr('この Mac', 'This Mac'), paired:tr('接続中…','Connecting…'),
-    peer:tr('ペアリング先', 'Paired Mac'), basic:tr('ペアリング先・簡易表示', 'Paired Mac · Basic'),
-    offline:tr('計測できません。再接続を待っています。','Metrics unavailable. Retrying.'),
-    unknown:tr('実行端末を特定できません','Workspace host unknown'),
-    ssh:tr('SSH だけの接続は対象外です','Plain SSH is unsupported')
+  updateChoices(data)
+  const errors = {
+    key:tr('ホスト鍵を確認できません。ターミナルで接続先を確認してください。','Host key not verified. Check the server in Terminal.'),
+    auth:tr('SSH 認証に失敗しました。対話なしで接続できるか確認してください。','SSH authentication failed. Check non-interactive access.'),
+    unsupported:tr('接続先は macOS または Linux に対応しています。','Use a macOS or Linux destination.'),
+    connect:tr('SSH 接続に失敗しました。更新ボタンで再試行できます。','SSH connection failed. Press refresh to retry.'),
+    format:tr('接続先の計測値を読み取れません。','Could not parse host metrics.'),
+    local:tr('計測できません。再試行しています。','Metrics unavailable. Retrying.')
   }
-  $('info').textContent = [info[data.source] || '—', data.fallback ? tr('端末未判定・候補を表示', 'Host unknown · preview') : ''].filter(Boolean).join(' · ')
-  const select = $('target')
-  const options = [tr('自動','Auto'),tr('この Mac','This Mac'), ...(data.peers || [])]
-  select.hidden = options.length === 2 && !data.picked && data.source === 'local'
-  if (select.dataset.options !== JSON.stringify(options)) {
-    select.dataset.options = JSON.stringify(options)
-    select.replaceChildren(...options.map((name,i) => new Option(name, String(i))))
-  }
-  select.value = String(data.picked || 0)
+  const info = $('info')
+  info.hidden = !!m && !data.alias
+  info.classList.toggle('warn',!!data.error)
+  info.textContent = errors[data.error] || (m ? 'SSH' : tr('計測中…','Measuring…'))
   $('metrics').replaceChildren()
   if (m) {
     const ram = m.total && m.used != null ? 100 * m.used / m.total : null
-    if (data.source === 'basic') {
-      $('metrics').append(line(tr('平均負荷（1分）','Load average · 1 min'), m.load == null ? '—' : m.load.toFixed(2),'metric'))
-    } else {
-      $('metrics').append(metric('cpu',tr('CPU 使用率','CPU'),percent(m.cpu),
-        tr('直近60秒', 'Last 60 seconds'), tr('現在','Now'),'cpu',data))
-    }
-    if (m.pressureBased) {
-      $('metrics').append(metric('memory',tr('メモリ余力（推定）','Est. memory available'),
-        percent(ram == null ? null : 100-ram), 'macOS · memory_pressure', '', 'mem',data))
-    } else {
-      $('metrics').append(metric('memory',tr('メモリ使用量','Memory'),percent(ram),
+    $('metrics').append(
+      metric('cpu', tr('CPU 使用率','CPU'), percent(m.cpu),
+        tr('直近60秒','Last 60 seconds'), tr('現在','Now'), 'cpu', data),
+      metric('memory', tr('メモリ使用量','Memory'), percent(ram),
         gb(m.used) + ' / ' + gb(m.total) + ' GiB',
-        m.swap === null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB','mem',data))
-    }
+        m.swap == null ? '' : tr('スワップ ','Swap ') + gb(m.swap) + ' GiB', 'mem', data)
+    )
   }
-  $('accountCaption').textContent = data.source === 'basic'
-    ? tr('このMacの利用枠','Usage on this Mac') : tr('アカウントの利用枠','Account usage')
   const state = data.usage?.state
   $('accounts').hidden = state !== 'ready'
   $('providers').replaceChildren()
@@ -188,6 +176,57 @@ function setMode(next) {
   if (current) draw(current)
 }
 
+// The panel sends an exact name. The worker checks it against its own settings.
+function updateChoices(data) {
+  const names = data.aliases || []
+  const choices = $('choices')
+  const key = JSON.stringify([names, data.alias])
+  if (choices.dataset.key === key) return
+  choices.dataset.key = key
+  choices.replaceChildren()
+  for (const alias of ['', ...names]) {
+    const button = node('button', alias || tr('このMac','This Mac'))
+    button.setAttribute('aria-pressed', String(alias === (data.alias || '')))
+    button.onclick = async () => {
+      try {
+        const result = await orca.plugin.request('pick', {alias})
+        if (result?.ok) connections(false)
+        else $('formError').textContent = tr('接続名を保存してから選択してください。','Save the alias before selecting it.')
+      } catch { unavailable() }
+    }
+    choices.append(button)
+  }
+}
+
+function connections(open) {
+  $('connections').hidden = !open
+  $('hosts').setAttribute('aria-expanded',String(open))
+  $('formError').textContent = ''
+  if (open) $('aliases').value = (current?.aliases || []).join(', ')
+}
+$('hosts').title = tr('計測先を選択','Choose a machine')
+$('hosts').onclick = () => connections($('connections').hidden)
+$('aliasesLabel').textContent = tr('SSH 接続名（カンマ区切り）','SSH aliases (comma-separated)')
+$('hint').textContent = tr('保存後、上の接続名を選んで接続します。','After saving, select a name above to connect.')
+$('save').textContent = tr('保存','Save')
+$('aliasesForm').onsubmit = async event => {
+  event.preventDefault()
+  const value = $('aliases').value.trim()
+  const names = value ? value.split(',').map(v=>v.trim()) : []
+  if (names.length > 12 || names.some(s => !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(s))) {
+    $('formError').textContent = tr('英数字・ドット・ハイフン・下線の接続名を12件まで入力してください。','Enter up to 12 names using letters, digits, dots, hyphens or underscores.')
+    return
+  }
+  try {
+    await orca.host.call('settings.set',{key:'sshHosts', value})
+    $('formError').textContent = ''
+    $('hint').textContent = tr('保存しました。接続名を選んでください。','Saved. Select a name above.')
+  } catch {
+    $('formError').textContent = tr('接続名を保存できませんでした。','Could not save SSH aliases.')
+  }
+}
+document.addEventListener('keydown', event => { if (event.key === 'Escape') connections(false) })
+$('accountCaption').textContent = tr('このMacの利用枠','Usage on this Mac')
 $('left').textContent = tr('残り','Left')
 $('used').textContent = tr('使用済み','Used')
 $('left').onclick = () => setMode(false)
@@ -204,14 +243,9 @@ async function watch(refresh = false) {
 
 function unavailable() {
   current = null
-  draw({source:'offline',label:'Usage Monitor',metrics:null})
+  draw({metrics:null,error:'local'})
 }
 
-$('target').setAttribute('aria-label', tr('表示する端末','Monitor host'))
-$('target').onchange = async () => {
-  try { await orca.plugin.request('pick', {index:Number($('target').value)}) }
-  catch { unavailable() }
-}
 $('refresh').onclick = () => {
   $('refresh').disabled = true
   void watch(true)

@@ -17,13 +17,13 @@ const history = [22,18,29,23,33,51,45,66,29,32,22,18,23,29,43,37,41,27,24,34].ma
   at:now-(19-i)*3000, cpu, memory: Math.round(57+i/2+Math.sin(i/2)*3)
 }))
 history.at(-1).memory = 68
-const data = {label:'Mac mini',source:'local',metrics:{cpu:34,used:21.76*1024**3,total:32*1024**3,swap:0.75*1024**3},
+const data = {localLabel:'Mac',alias:'',aliases:['build-mac','lab'],metrics:{cpu:34,used:21.76*1024**3,total:32*1024**3,swap:0.75*1024**3},
   at:now,history,usage:{state:'ready',rates}}
 const read = file => readFileSync(new URL('../panel/' + file, import.meta.url),'utf8')
 const html = read('index.html')
   .replace('<link rel="stylesheet" href="./panel.css">',()=>'<style>'+read('panel.css')+'</style>')
   .replace('<script src="./panel.js"></script>',()=>'<script>\n'+
     'Date.now=()=>'+now+'; const demo='+JSON.stringify(data)+';'+
-    'window.orca={locale:location.hash==="#ja"?"ja":"en",plugin:{on(_,fn){this.show=fn},async request(){this.show(demo)}}};\n'+
+    'window.orca={locale:location.hash==="#ja"?"ja":"en",host:{async call(_,p){demo.aliases=p.value?p.value.split(",").map(s=>s.trim()):[];orca.plugin.show(demo)}},plugin:{on(_,fn){this.show=fn},async request(k,a){if(k==="pick")demo.alias=a.alias;this.show(demo);return {ok:true}}}};\n'+
     read('panel.js')+'\n</script>')
 writeFileSync(process.argv[2],html,{flag:'wx'})

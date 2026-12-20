@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addPoint, bar, basicMetrics, cpuCounters, cpuPercent, memoryUsed, swapUsed, selectHost, MiB } from '../lib/metrics.mjs'
+import { addPoint, bar, cpuCounters, cpuPercent, memoryUsed, swapUsed, MiB } from '../lib/metrics.mjs'
 import { cleanUsage, extractUsage, usageCache } from '../lib/usage.mjs'
-import { pairedSnapshot, openPanel } from '../lib/sources.mjs'
-import { start } from '../worker.mjs'
+import { openPanel } from '../lib/sources.mjs'
 
 const weekly = { usedPercent: 0, windowMinutes: 10080, resetsAt: 1700000000000 }
 const codex = {
@@ -17,8 +16,7 @@ const claude = {
   extraUsage: { unit:'currency', currencyCode:'USD', enabled:false, spent:0, spendLimit:75 }
 }
 const snapshot = { rateLimits:{ codex, claude }, irrelevant:'omit' }
-const metrics = {cpu:30, total:1000, used:510, swap:0, load:null}
-const flush = () => new Promise(resolve => setImmediate(resolve))
+const metrics = {cpu:30, total:1000, used:510, swap:0}
 
 test('usage preserves zero, missing windows, credits, expiry, Fable and disabled overage', () => {
   const data = extractUsage(snapshot)
@@ -83,40 +81,6 @@ test('macOS CPU deltas and VM counters support different page sizes', () => {
   assert.equal(swapUsed('unavailable'),null)
 })
 
-test('no guess when workspace ownership cannot be resolved', () => {
-  const host = hostId => selectHost({workspaceId:'w'}, {workspaces:[{id:'w',hostId}]})
-  assert.deepEqual(host('runtime:xyz%3A1'),{kind:'paired',id:'xyz:1'})
-  assert.equal(host('ssh:box').kind,'ssh')
-  for (const id of [null,'runtime:local','runtime:--help','runtime:%xx','runtime:unresolved-owner']) {
-    assert.equal(host(id).kind,'unknown')
-  }
-  assert.equal(host('local').kind,'local')
-  assert.equal(selectHost(undefined).kind,'unknown')
-})
-
-test('basic fallback reports load, never a CPU percentage or local quota', async () => {
-  let calls = 0
-  const result = await pairedSnapshot('other',true,false, async args => {
-    assert.ok(args.includes('other'))
-    if (++calls===1) throw new Error('no sharing')
-    return {host:{totalMemory:100,usedMemory:0,loadAverage1m:3.25}}
-  })
-  assert.equal(result.source,'basic')
-  assert.equal(result.usage,null)
-  assert.equal(result.metrics.cpu,null)
-  assert.equal(bar({...result,label:'Remote'}).text,'Remote  Load 3.25  RAM 0%')
-  assert.equal(basicMetrics(null).used,null)
-})
-
-test('paired worker response is filtered again', async () => {
-  const result = await pairedSnapshot('other',true,false, async () => ({
-    result:{version:1, metrics:{...metrics,extra:'omit'},usage:{state:'ready',rates:snapshot.rateLimits}}
-  }))
-  assert.equal(result.source,'peer')
-  assert.equal(result.usage.rates.codex.extraUsage.balance,4321.5)
-  assert.ok(!JSON.stringify(result).includes('omit'))
-})
-
 test('history expires after one minute and retains a bounded number of samples', () => {
   let points = []
   for(let i=0;i<50;i++) points=addPoint(points,i*3000,metrics)
@@ -131,68 +95,4 @@ test('opens the installed publisher key and refuses ambiguous copies', async () 
   await openPanel(async args => args[1]==='list'?{plugins:[row]}:(opened=args))
   assert.deepEqual(opened,['plugin','open',row.pluginKey,'--panel','monitor'])
   await assert.rejects(openPanel(async () => ({plugins:[row,row]})))
-})
-
-test('switch during in-flight request clears old readings and sharing defaults off', async t => {
-  let change, release
-  const handlers = {}
-  const frames = []
-  const api = {
-    host:{async call(name) {
-      if(name==='settings.get') return {settings:{showUsage:true}}
-      if(name==='workspace.readContext') return {workspaceId:'a'}
-      if(name==='workspace.list') return {workspaces:[{id:'a',hostId:'local'},{id:'b',hostId:'ssh:remote'}]}
-    }},
-    settings:{onDidChange(){}}, commands:{register(){}},
-    events:{on(_,fn){change=fn}},
-    panels:{handle(name,fn){handlers[name]=fn},post(_,data){frames.push(data)}}
-  }
-  const io = {sample:async()=>metrics, usage:()=>new Promise(resolve=>{release=resolve}), abort(){}}
-  const dispose = start(api,io)
-  t.after(dispose)
-  await flush()
-  assert.equal(await handlers.sample({includeUsage:true}),null)
-  assert.deepEqual(handlers.watch({}),{ok:true})
-  assert.equal(frames.at(-1).metrics.cpu,30)
-  change({context:{workspaceId:'b'}})
-  await flush()
-  release({state:'ready',rates:extractUsage(snapshot)})
-  await flush()
-  assert.equal(frames.at(-1).source,'ssh')
-  assert.equal(frames.at(-1).metrics,null)
-  assert.equal(frames.at(-1).usage,null)
-})
-
-test('peer sharing is opt-in, independently respects usage opt-out, and never proxies another host', async t => {
-  const handlers = {}
-  let configure
-  let settings = {servePeer:true, showUsage:false}
-  let reads = 0
-  const api = {
-    host:{async call(name){
-      if(name==='settings.get') return { settings }
-      if(name==='workspace.readContext') return {workspaceId:'other'}
-      if(name==='workspace.list') return {workspaces:[{id:'other',hostId:'ssh:remote'}]}
-    }},
-    settings:{onDidChange(fn){configure=fn}}, commands:{register(){}}, events:{on(){}},
-    panels:{handle(name,fn){handlers[name]=fn},post(){}}
-  }
-  const io = {sample:async()=>metrics, usage:async()=>{
-    reads++
-    return {state:'ready',rates:extractUsage(snapshot)}
-  },abort(){}}
-  t.after(start(api,io))
-  await flush()
-  assert.equal((await handlers.sample({includeUsage:true})).usage.state,'disabled')
-  assert.equal(reads,0)
-  settings = {servePeer:true, showUsage:true}
-  configure()
-  await flush()
-  assert.equal((await handlers.sample({})).metrics.cpu,30)
-  assert.equal(reads,0)
-  assert.equal((await handlers.sample({includeUsage:true})).usage.rates.codex.extraUsage.balance,4321.5)
-  settings = {servePeer:false, showUsage:true}
-  configure()
-  await flush()
-  assert.equal(await handlers.sample({includeUsage:true}),null)
 })

@@ -45,9 +45,7 @@ header, .row, .host { display: flex; gap: 8px; align-items: center; justify-cont
 #dot { background: var(--muted); width: 7px; height: 7px; border-radius: 100%; flex: none }
 #dot.live { background: var(--cpu) }
 button { border: none; color: var(--muted); background: none; font: inherit; cursor: pointer; border-radius: 5px }
-#target { color: var(--text); background: var(--bg); font: inherit; font-size: 11px;
-  margin-left: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; max-width: 43% }
-select:focus-visible, button:focus-visible { outline: 2px solid var(--cpu); outline-offset: 1px }
+button:focus-visible { outline: 2px solid var(--cpu); outline-offset: 1px }
 button:hover, button[aria-pressed="true"] { background: var(--track); color: var(--text) }
 button:disabled { opacity: .45; cursor: default }
 #refresh { padding: 6px; display: flex }
@@ -74,3 +72,23 @@ footer { line-height: 1.65 }
   .muted { font-size: 10px }
   .switch button { padding-inline: 5px }
 }
+
+#hosts, #save {
+  padding: 4px 9px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+#hosts { margin-left: auto }
+#hosts[aria-expanded=true] { color: var(--cpu); border-color: var(--cpu) }
+#connections { padding: 10px 0 14px; border-bottom: 1px solid var(--border) }
+#choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px }
+#choices button { max-width: 100%; overflow-wrap: anywhere; padding: 6px 9px; border: 1px solid var(--border) }
+#choices [aria-pressed=true] { color: var(--cpu); border-color: var(--cpu) }
+#aliasesLabel { font-size: 12px }
+#aliases { width: 100%; margin: 5px 0; padding: 7px; border: 1px solid var(--border);
+  border-radius: 5px; background: var(--bg); color: var(--text); font: inherit }
+#aliases:focus-visible { outline: 2px solid var(--cpu) }
+#formError { margin-top: 4px; font-size: 12px }
+#formError:empty { display: none }
