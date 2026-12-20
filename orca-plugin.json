@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Active Mac CPU and memory, Codex and Claude Code limits, credits and reset times. English and Japanese.",
   "license": "MIT",
   "repository": "https://github.com/moguone/orca-usage-monitor",

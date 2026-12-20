@@ -9,6 +9,7 @@
 <body>
   <header>
     <div class="host"><i id="dot"></i><b id="machine">Usage Monitor</b></div>
+    <select id="target" aria-label="Monitor host" hidden></select>
     <button id="refresh" aria-label="Refresh" title="Refresh">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -22,8 +23,8 @@
     <div class="row">
       <h2 id="accountCaption"></h2>
       <div class="switch">
-        <button id="left" aria-pressed="true"></button>
-        <button id="used" aria-pressed="false"></button>
+        <button id="used" aria-pressed="true"></button>
+        <button id="left" aria-pressed="false"></button>
       </div>
     </div>
     <div id="providers"></div>

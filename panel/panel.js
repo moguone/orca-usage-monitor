@@ -10,7 +10,7 @@ const percent = n => n == null ? '—' : fmt.format(Math.round(n * 10) / 10) + '
 const gb = n => n == null ? '—' : (n / 1024 ** 3).toFixed(1)
 const svgNS = 'http://www.w3.org/2000/svg'
 let current
-let used = false
+let used = true
 let lastUpdate = 0
 
 function node(tag, content, cls) {
@@ -135,7 +135,15 @@ function draw(data) {
     unknown:tr('実行端末を特定できません','Workspace host unknown'),
     ssh:tr('SSH だけの接続は対象外です','Plain SSH is unsupported')
   }
-  $('info').textContent = info[data.source] || '—'
+  $('info').textContent = [info[data.source] || '—', data.fallback ? tr('端末未判定・候補を表示', 'Host unknown · preview') : ''].filter(Boolean).join(' · ')
+  const select = $('target')
+  const options = [tr('自動','Auto'),tr('この Mac','This Mac'), ...(data.peers || [])]
+  select.hidden = options.length === 2 && !data.picked && data.source === 'local'
+  if (select.dataset.options !== JSON.stringify(options)) {
+    select.dataset.options = JSON.stringify(options)
+    select.replaceChildren(...options.map((name,i) => new Option(name, String(i))))
+  }
+  select.value = String(data.picked || 0)
   $('metrics').replaceChildren()
   if (m) {
     const ram = m.total && m.used != null ? 100 * m.used / m.total : null
@@ -157,14 +165,14 @@ function draw(data) {
       provider('claude','Claude Code',data.usage.rates.claude,now))
   }
   const notes = {
+    ready:'',
     disabled:tr('利用枠の取得はオフです。','Usage is turned off.'),
     missing:tr('利用枠の情報がありません。Orca 標準の使用状況を確認してください。','No usage data. Check Usage in Orca.'),
-    error:tr('Orca CLI から利用枠を取得できませんでした。','Could not read usage from Orca.'),
-    ready:tr('利用枠はこの端末でサービスごとに選択中のアカウントの値です。','Usage applies to the active account for each service on this Mac.')
+    error:tr('Orca CLI から利用枠を取得できませんでした。','Could not read usage from Orca.')
   }
   const basic = tr('CPU 使用率と利用枠の表示には、相手の Mac で開発フォルダ版の共有を有効にしてください。','For CPU and usage, enable sharing on the other Mac’s development copy.')
   $('note').textContent = data.source === 'basic' ? basic :
-    notes[state] || (m ? tr('利用枠を取得中…','Reading usage…') : '')
+    notes[state] ?? (m ? tr('利用枠を取得中…','Reading usage…') : '')
   $('note').hidden = !$('note').textContent
 }
 
@@ -195,6 +203,11 @@ function unavailable() {
   draw({source:'offline',label:'Usage Monitor',metrics:null})
 }
 
+$('target').setAttribute('aria-label', tr('表示する端末','Monitor host'))
+$('target').onchange = async () => {
+  try { await orca.plugin.request('pick', {index:Number($('target').value)}) }
+  catch { unavailable() }
+}
 $('refresh').onclick = () => {
   $('refresh').disabled = true
   void watch(true)
