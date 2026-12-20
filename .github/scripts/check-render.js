@@ -7,14 +7,19 @@
   }
 
   const labels = lang === 'ja'
-    ? ['このMacの利用枠', 'ディスク空き容量', 'メモリプレッシャー', '正常', '注意', '無料リセット']
-    : ['Usage on this Mac', 'Free disk space', 'Memory pressure', 'Normal', 'Warning', 'Free resets']
+    ? ['このMacの利用枠', 'ディスク使用量', 'メモリプレッシャー', '正常', '注意', '無料リセット']
+    : ['Usage on this Mac', 'Disk usage', 'Memory pressure', 'Normal', 'Warning', 'Free resets']
   const text = document.body.innerText
   for (const label of ['Local Mac', 'build-mac', 'Codex', 'Claude Code', ...labels]) {
     check(text.includes(label), label)
   }
   check(!el('remote').hidden && !el('accounts').hidden, 'machine and account sections')
   check(document.querySelectorAll('svg.chart').length === 4, 'four charts')
+  for (const [id, amount, total] of [['metrics', '258.3', '460.4'], ['remoteMetrics', '134.5', '230.1']]) {
+    const disk = [...el(id).querySelectorAll('.readout')].find(row => row.firstChild.textContent === labels[1])
+    check(disk?.querySelector('b span')?.textContent === amount + ' GiB', id + ' disk used')
+    check(disk?.querySelector('small')?.textContent === '/ ' + total + ' GiB', id + ' disk total')
+  }
   check(el('used').getAttribute('aria-pressed') === 'true', 'used by default')
   const value = () => document.querySelector('#providers .quota b').textContent
   check(value() === '28%', 'usage')

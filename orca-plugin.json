@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "usage-monitor",
   "name": "Usage Monitor",
-  "version": "0.3.1",
-  "description": "Monitor local and SSH CPU, memory pressure, disk space and more, alongside Codex and Claude Code usage.",
+  "version": "0.3.2",
+  "description": "Monitor local and SSH CPU, memory pressure, disk usage and more, alongside Codex and Claude Code usage.",
   "license": "MIT",
   "repository": "https://github.com/moguone/orca-usage-monitor",
   "engines": {
@@ -73,7 +73,7 @@
       {
         "key": "showDisk",
         "type": "boolean",
-        "title": "Free disk space / ディスク空き容量",
+        "title": "Disk usage / ディスク使用量",
         "default": true
       },
       {

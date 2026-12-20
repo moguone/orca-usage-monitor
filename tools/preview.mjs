@@ -1,6 +1,7 @@
 // Render the real panel with fixed, synthetic inputs. This never starts a worker.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { extractUsage } from '../lib/usage.mjs'
+import { diskSpace, MiB } from '../lib/metrics.mjs'
 
 const now = Date.UTC(2026, 4, 10, 6, 30)
 const minutes = n => now + n * 60000
@@ -17,12 +18,13 @@ const history = [22,18,29,23,33,51,45,66,29,32,22,18,23,29,43,37,41,27,24,34].ma
   at:now-(19-i)*3000, cpu, memory: Math.round(57+i/2+Math.sin(i/2)*3)
 }))
 history.at(-1).memory = 68
+const disk = (free, total) => diskSpace(Math.round(free * 1024), Math.round(total * 1024), MiB)
 const data = {
   display:{}, localLabel:'Local Mac', aliases:['build-mac','lab'],
   local:{metrics:{cpu:34,used:21.76*1024**3,total:32*1024**3,swap:0.75*1024**3,
-    pressure:{level:'normal'},disk:{available:202.1*1024**3,total:460.4*1024**3}},at:now,history},
+    pressure:{level:'normal'},disk:disk(202.1,460.4)},at:now,history},
   remote:{alias:'build-mac',metrics:{cpu:72,used:7.2*1024**3,total:16*1024**3,swap:0,
-    pressure:{level:'warning'},disk:{available:95.6*1024**3,total:230.1*1024**3}},at:now,
+    pressure:{level:'warning'},disk:disk(95.6,230.1)},at:now,
     history:[25,43,27,62,51,72].map((cpu,i)=>({at:now-(5-i)*11000,cpu,memory:35+2*i}))},
   usage:{state:'ready',rates}
 }

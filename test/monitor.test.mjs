@@ -104,9 +104,10 @@ test('Darwin reports memory pressure as a dispatch flag', () => {
   for (const value of [undefined,'','0','3','12','error']) assert.equal(macPressure(value),null)
 })
 
-test('disk availability distinguishes full, unavailable and invalid disks', () => {
-  assert.deepEqual(diskSpace(0, 100, 4096), {available:0, total:409600})
-  assert.deepEqual(diskSpace(75, 100, 4096), {available:307200, total:409600})
+test('disk usage distinguishes empty, full, unavailable and invalid disks', () => {
+  assert.deepEqual(diskSpace(100, 100, 4096), {used:0, total:409600})
+  assert.deepEqual(diskSpace(0, 100, 4096), {used:409600, total:409600})
+  assert.deepEqual(diskSpace(75, 100, 4096), {used:102400, total:409600})
   for (const args of [[0,0,1024],[2,1,1024],[0,1,-1],[undefined,40,4096],[-2,100,4096],[1,2**50,4096]]) {
     assert.equal(diskSpace(...args),null)
   }

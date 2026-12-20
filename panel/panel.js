@@ -140,13 +140,13 @@ function pressureLine(pressure) {
 }
 
 function diskLine(disk) {
-  const row = line(tr('ディスク空き容量','Free disk space'), '—', 'readout')
+  const row = line(tr('ディスク使用量','Disk usage'), '—', 'readout')
   if (!disk) return row
-  const { available, total } = disk
-  const free = available === 0 ? '0 B' : available < 1024 ** 2 ? '< 1 MiB'
-    : available < 1024 ** 3 ? fmt.format(Math.floor(available / 1024 ** 2)) + ' MiB'
-    : gb(available) + ' GiB'
-  row.lastChild.replaceChildren(node('span', free), node('small', '/ ' + gb(total) + ' GiB'))
+  const { used, total } = disk
+  const amount = used === 0 ? '0 B' : used < 1024 ** 2 ? '< 1 MiB'
+    : used < 1024 ** 3 ? fmt.format(Math.floor(used / 1024 ** 2)) + ' MiB'
+    : gb(used) + ' GiB'
+  row.lastChild.replaceChildren(node('span', amount), node('small', '/ ' + gb(total) + ' GiB'))
   return row
 }
 
@@ -259,7 +259,7 @@ const visibility = [
   ['showMemory',tr('メモリ','Memory')],
   ['showSwap',tr('スワップ','Swap')],
   ['showPressure',tr('メモリプレッシャー','Memory pressure')],
-  ['showDisk',tr('ディスク空き容量','Free disk space')],
+  ['showDisk',tr('ディスク使用量','Disk usage')],
   ['showUsage',tr('AI 利用枠','AI usage')]
 ]
 for (const [name, text] of visibility) {

@@ -29,10 +29,10 @@ test('Darwin sample uses CPU idle and the same VM formula as local measurements'
     'RAM 1048576', 'Mach Virtual Memory Statistics: (page size of 4096 bytes)',
     'Pages wired down: 42.', 'Pages purgeable:  7.', 'Anonymous pages:  81.',
     'Pages occupied by compressor:  12.', 'total = 1.00G used = 0.00M free = 1.00G',
-    'PRESSURE 2','DISK 512 1024','UM1 end'
+    'PRESSURE 2','DISK 256 1024','UM1 end'
   ].join('\n')
   assert.deepEqual(parseProbe(out),{metrics:{cpu:10,total:1048576,used:524288,swap:0,
-    pressure:{level:'warning'},disk:{available:524288,total:1048576}}})
+    pressure:{level:'warning'},disk:{used:786432,total:1048576}}})
 })
 
 test('Linux sample excludes guest counters and uses MemAvailable and SwapFree', () => {
@@ -42,7 +42,7 @@ test('Linux sample excludes guest counters and uses MemAvailable and SwapFree', 
     'some avg10=0.12 avg60=0.70 avg300=0.00 total=1000','DISK 0 2048','UM1 end'
   ].join('\n')
   assert.deepEqual(parseProbe(out),{metrics:{cpu:25,total:1048576,used:262144,swap:393216,
-    pressure:{some10:0.12},disk:{available:0,total:2097152}}})
+    pressure:{some10:0.12},disk:{used:2097152,total:2097152}}})
 })
 
 test('unavailable and incomplete measurements cannot become zeros', () => {
