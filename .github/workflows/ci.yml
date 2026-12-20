@@ -58,12 +58,14 @@ jobs:
           shellcheck -s sh "$RUNNER_TEMP/probe.sh"
       - name: Render both languages with synthetic readings
         run: |
-          node tools/preview.mjs "$RUNNER_TEMP/panel.html"
+          node tools/preview.mjs "$RUNNER_TEMP/preview.html"
+          cp .github/scripts/check-render.js "$RUNNER_TEMP/"
+          sed 's|</body>|<script src="./check-render.js"></script></body>|' "$RUNNER_TEMP/preview.html" > "$RUNNER_TEMP/panel.html"
           for lang in en ja; do
             google-chrome --headless --no-first-run --disable-background-networking \
               --user-data-dir="$RUNNER_TEMP/chrome-$lang" --dump-dom \
               "file://$RUNNER_TEMP/panel.html#$lang" > "$RUNNER_TEMP/$lang.html"
-            node .github/scripts/check-render.mjs "$RUNNER_TEMP/$lang.html" "$lang"
+            grep -Fq "data-panel-verified=\"$lang\"" "$RUNNER_TEMP/$lang.html"
           done
 
   orca:
